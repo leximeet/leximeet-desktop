@@ -424,9 +424,14 @@ desktop.action = async (payload) => {
   const result = await originalDesktopAction(payload);
   if (payload?.action === "restoreArchive" && !result?.cancelled) {
     // Core 已原子替换资料；系统许可与本机监控也必须立即收敛到恢复后的关闭状态。
-    const current = await core.request("/api/settings");
     monitor.setEnabled(false);
-    desktop.apply(current.settings, { changedKeys: ["launchAtLogin"] });
+    capture.apply({});
+    try {
+      const current = await core.request("/api/settings");
+      desktop.apply(current.settings, { changedKeys: ["launchAtLogin"] });
+    } catch {
+      result.message += " 系统设置未能全部刷新，请重启词遇并检查开机自启。";
+    }
   }
   if (payload?.action === "exportArchive" && !result?.cancelled)
     await core.request("/api/desktop/guide-native", "POST", {
