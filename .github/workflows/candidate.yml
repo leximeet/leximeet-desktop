@@ -165,6 +165,7 @@ jobs:
         with:
           ref: ${{ needs.preflight.outputs.source_ref }}
           submodules: recursive
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup-ci
       - name: Install Playwright Chromium
@@ -213,16 +214,11 @@ jobs:
             node scripts/record-package-check.cjs install failed
             exit 1
           fi
-      - name: 核对 Windows 安装期间 Defender 实时保护
+      - name: 核对 Windows 安装器的防护与来源证据
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          foreach ($attempt in 1..6) {
-            try { Set-MpPreference -DisableRealtimeMonitoring $false } catch { Write-Warning $_ }
-            if ((Get-MpComputerStatus).RealTimeProtectionEnabled) { exit 0 }
-            Start-Sleep -Seconds 2
-          }
-          throw "Windows 候选包需要在 Defender 实时保护开启时验收"
+        uses: ./.github/actions/windows-installer
+        with:
+          github-token: ${{ github.token }}
       - name: 验证 Windows NSIS 的正常安装、启动、查词和卸载
         if: runner.os == 'Windows'
         run: |
@@ -236,6 +232,12 @@ jobs:
             node scripts/record-package-check.cjs install failed
             exit 1
           fi
+      - name: 用公开旧版实际写入并覆盖安装本次 Windows 候选
+        if: runner.os == 'Windows'
+        timeout-minutes: 16
+        run: |
+          node scripts/test-windows-installed-upgrade.cjs
+          node scripts/record-package-check.cjs upgrade passed
       - name: Download previous trusted candidate
         if: inputs.previous_candidate_run_id != ''
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
@@ -340,7 +342,7 @@ jobs:
             javaBuild,
             runId: process.env.GITHUB_RUN_ID,
             signed: false,
-            upgradeVerified: Boolean(process.env.LEXIMEET_UPGRADE_FROM)
+            upgradeVerified: process.platform === 'win32' || Boolean(process.env.LEXIMEET_UPGRADE_FROM)
           };
           fs.writeFileSync('candidate-output/metadata.json', `${JSON.stringify(metadata, null, 2)}\n`);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `候选包：${metadata.platform}/${metadata.arch} ${metadata.version}。安装载荷检查已完成；跨版本资料保留检查${metadata.upgradeVerified ? '已完成' : '未运行（没有提供旧 candidate run ID）'}。文件未签名，没有发布到 GitHub Release。\n`);

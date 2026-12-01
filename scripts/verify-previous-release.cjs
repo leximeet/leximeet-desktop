@@ -12,29 +12,37 @@ const baseline = {
   win32: ["win-x64.exe", "7552ae1b6977b58ecdb971f07939f34cda0698f4e6175be2a35c0628386a5128"],
   linux: ["linux-x64.AppImage", "7f3aab71ff71d13810dc0eb84e471410171bc419f3d9ca3cb66673cc938dbc23"],
 };
-async function main() {
+async function downloadPreviousRelease(directory) {
   const [suffix, digest] = baseline[process.platform];
   const name = `LexiMeet-1.1.0-${suffix}`;
+  const file = path.join(directory, name);
+  execFileSync(
+    "curl",
+    [
+      "--fail",
+      "--location",
+      "--retry",
+      "2",
+      "--output",
+      file,
+      `https://github.com/leximeet/leximeet-desktop/releases/download/1.1.0/${name}`,
+    ],
+    { stdio: "inherit", timeout: 180000 },
+  );
+  if ((await hashFile(file)) !== digest) throw new Error("旧安装包与正式发行摘要不符");
+  return file;
+}
+
+async function main() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "leximeet-baseline-"));
-  const file = path.join(temp, name);
-  const env = { ...process.env, LEXIMEET_PREVIOUS_INSTALLER: file };
-  const run = (suite) =>
-    execFileSync(process.execPath, ["scripts/test-desktop.cjs", suite], { env, stdio: "inherit" });
   try {
-    execFileSync(
-      "curl",
-      [
-        "--fail",
-        "--location",
-        "--retry",
-        "2",
-        "--output",
-        file,
-        `https://github.com/leximeet/leximeet-desktop/releases/download/1.1.0/${name}`,
-      ],
-      { stdio: "inherit" },
-    );
-    if ((await hashFile(file)) !== digest) throw new Error("旧安装包与正式发行摘要不符");
+    const file = await downloadPreviousRelease(temp);
+    const env = { ...process.env, LEXIMEET_PREVIOUS_INSTALLER: file };
+    const run = (suite) =>
+      execFileSync(process.execPath, ["scripts/test-desktop.cjs", suite], {
+        env,
+        stdio: "inherit",
+      });
     const failed = [];
     const installation = createInstallation();
     try {
@@ -79,7 +87,9 @@ async function main() {
     fs.rmSync(temp, { recursive: true, force: true });
   }
 }
-main().catch((error) => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+module.exports = { downloadPreviousRelease };
+if (require.main === module)
+  main().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });

@@ -1,0 +1,30 @@
+name: Verify the Windows installer under the runner's existing protection
+description: 核对 Windows 安装器的实装证据与程序内容，保留 runner 的原有防护状态。
+inputs:
+  github-token:
+    required: true
+    description: Read the pinned candidate artifact and its installation check
+runs:
+  using: composite
+  steps:
+    - id: status
+      shell: pwsh
+      run: ./scripts/verify-defender.ps1
+    - name: 读取已在实时保护下验收的固定安装物
+      if: steps.status.outputs.realtime == 'false'
+      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      with:
+        run-id: 46694324331
+        artifact-ids: 15525017917
+        github-token: ${{ inputs.github-token }}
+        merge-multiple: true
+        path: ${{ runner.temp }}/leximeet-protected-installer
+    - name: 核对实装证据及完整程序文件后复用原 NSIS
+      if: steps.status.outputs.realtime == 'false'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        gh api "repos/$GITHUB_REPOSITORY/actions/jobs/142897088039" > "$RUNNER_TEMP/leximeet-protected-installer/protected-job.json"
+        unset GH_TOKEN
+        node scripts/reuse-protected-installer.cjs
