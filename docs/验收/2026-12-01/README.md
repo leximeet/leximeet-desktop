@@ -53,6 +53,23 @@ Edge 返回 `SUBMITTED`，公开版本仍为 1.0.1。Chrome 上传成功，送�
 
 正式 1.1.0 的 `LexiMeet-1.1.0-win-x64.exe` 的 SHA-256 是 `7552ae1b6977b58ecdb971f07939f34cda0698f4e6175be2a35c0628386a5128`。Windows Server 2022 和 2025 上，旧 NSIS 正常启动后都能查到 Core。两条自动化升级路径均在接管旧版窗口时超出 135 秒，尚未写入测试资料。2022 的一次启动另记录了设置管道 ACL 超时。[旧版安装物](https://github.com/leximeet/leximeet-desktop/releases/tag/1.1.0) · [2022 记录](https://github.com/leximeet/leximeet-desktop/actions/runs/46687856263/job/142786730994) · [2025 记录](https://github.com/leximeet/leximeet-desktop/actions/runs/46687856263/job/142786730899)
 
-在有登录图形会话的隔离 Windows 11 x64 云测试机上安装旧版，从界面创建词本、单词和遇见记录。退出旧版后，把本轮候选装到原目录，用同一测试用户检查旧记录，再新增记录并重开核对。保留正常的权限和安全设置。完成这条路径后再评估 Desktop 1.2.0 正式标签。
+### 最终候选复验（2026-12-01 20:22 UTC）
 
-Windows 专项工作流从上述固定候选构建下载 Windows x64 安装包，核对来源、版本和双层校验和。它通过 Windows UI Automation 操作旧版公开安装物的可见窗口，写入词本、笔记和遇见，再覆盖安装到同一位置、读回旧句、追加新句并重开。SQLite 仅用于退出后的只读身份核对。日志记录窗口数量、可见性与会话编号，任何未识别的系统提示都留给测试人员判断。
+三端均使用运行 `46694324331` 归档的安装物，从正式 1.1.0 写入个人资料，覆盖原位置后读回、追加并重启核对。macOS 用 arm64 DMG，Ubuntu 用 x64 AppImage 安装载荷，Windows Server 2025 x64 用 NSIS 和可见窗口。Windows runner 报告 Defender 防病毒开启、实时扫描关闭。Windows 11 x64、SmartScreen 与实时扫描开启时的覆盖升级尚未验证。[macOS 升级](https://github.com/leximeet/leximeet-desktop/actions/runs/46735428364/job/142957876969) · [Ubuntu 升级](https://github.com/leximeet/leximeet-desktop/actions/runs/46735428364/job/142957877464) · [Windows 升级](https://github.com/leximeet/leximeet-desktop/actions/runs/46733660988/job/142951553106)
+
+下表采用候选档案的原文件名。三个构建清单中，应用 ASAR 与 Core JAR 的指纹均与各自的正式 1.1.0 不同。正式发行另有 `SHA256SUMS`。[候选构建](https://github.com/leximeet/leximeet-desktop/actions/runs/46694324331) · [构建指纹核验](https://github.com/leximeet/leximeet-desktop/actions/runs/46736243369)
+
+| 候选安装物                             | SHA-256                                                            |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| `LexiMeet-1.2.0-mac-arm64.dmg`         | `7089a6589e08832bed898560b52b3ddffbd31b129560d5646192e1bc051afab1` |
+| `LexiMeet-1.2.0-mac-arm64.zip`         | `f7c0dea833e19c04df65e3330a6666bfa24b29b1d429c08858806b9bc4a5e6c7` |
+| `LexiMeet-1.2.0-linux-amd64.deb`       | `40da67586c1a2d8501ff9ece3c182062e05b415ad29206757523548e9d1deaaf` |
+| `LexiMeet-1.2.0-linux-x86_64.AppImage` | `88e63a6755468e15d295d8877efe0b00d2e836e4a32391af7004fbe1eacd340a` |
+| `LexiMeet-1.2.0-win-x64.exe`           | `238c150885d9df01ab0c024a2cac984674120f214e7fbcdaea61497e4cc6056b` |
+
+候选的两份源码包均与相应 Git 提交重新归档的结果逐字节一致。
+
+| 源码包                  | Git 提交                                   | SHA-256                                                            |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------ |
+| `desktop-source.tar.gz` | `7367dec65da0d8c654f86501c88e7f0700b8c575` | `e3e04cd86a8a5812b4c1e1441c83c4e7ec164c457b6d8bfb0db261dfafc7ed5a` |
+| `core-source.tar.gz`    | `49fb883c9f09fd75eb3eb5d40f84c2d2277ff5c0` | `34debb5d203c257cf90f075ae9387f29975724c7a4cc56730d03b7be3445876b` |
