@@ -1,0 +1,56 @@
+name: Upgrade using the frozen macOS and Linux installers
+
+on:
+  push:
+    branches: [feat/encounter-recall]
+    paths:
+      - .github/workflows/verify-frozen-installers.yml
+      - scripts/verify-frozen-installers.cjs
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  upgrade:
+    name: Public 1.1.0 to frozen 1.2.0 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            artifact: 15526392855
+          - os: ubuntu-24.04
+            artifact: 15525203226
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 21
+    env:
+      CI: "true"
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --fund=false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          artifact-ids: ${{ matrix.artifact }}
+          run-id: 46694324331
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/leximeet-frozen
+          merge-multiple: true
+      - name: 使用原候选安装物验证旧资料读回、追加和重启
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" = Linux ]]; then
+            if ! command -v xvfb-run || ! command -v xauth; then
+              sudo apt-get update -qq && sudo apt-get install -y xvfb xauth
+            fi
+            xvfb-run -a node scripts/verify-frozen-installers.cjs
+          else
+            node scripts/verify-frozen-installers.cjs
+          fi
