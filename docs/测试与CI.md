@@ -120,6 +120,8 @@ Actions 固定到完整 SHA，检查和构建任务使用只读凭据，只有�
 
 ## 1.2.0 词库与已配对设备的回归
 
+安装包启动后，测试读取真实桌面进程报告的 `connectorProtocolVersion`，与已经校验摘要和原文字节的 LMCP 合同版本比较。1.2.0 应用报告 `lmcp/1.1.0`，连接握手沿用传输 API 1.0.0。打包物料检查还会逐个比对 `app.asar` 里的合同文件。
+
 `npm run test:desktop` 覆盖真实 Core Text 词卡、Full 安装与回退、计分判答和应用重启。Full 用例按 Dictionary 0.0.5 发行清单准备资源。`npm run test:connected` 使用实际生产扩展，先让浏览器运行、再启动桌面，保持扩展页面关闭，直到桌面查询到业务在线。随后核对查词、采集与撤权。新版协议来源记录在[随包清单](../resources/lmcp/source.json)，Core 源码固定于 `core-java` gitlink。
 
 ## 1.0.0 正式规范的本机复验

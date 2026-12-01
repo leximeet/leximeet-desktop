@@ -42,6 +42,8 @@ test("桥仅开放明确业务方法，不提供通用 IPC、HTTP 或任意命�
   const runtime = bridge.runtime();
   assert.equal(runtime.coreConnected, true);
   assert.equal(runtime.profile, "test");
+  const source = require("../../resources/lmcp/source.json");
+  assert.equal(runtime.connectorProtocolVersion, `lmcp/${source.contractVersion}`);
   assert.ok(!JSON.stringify(runtime).includes("private-token"));
   assert.ok(!JSON.stringify(runtime).includes("43123"));
 });

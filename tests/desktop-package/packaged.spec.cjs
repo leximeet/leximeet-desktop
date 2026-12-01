@@ -5,8 +5,9 @@ const { spawnSync } = require("node:child_process");
 const { test, expect, requireExecutable } = require("../helpers/electron-fixture.cjs");
 const { findArtifact } = require("../../scripts/artifacts.cjs");
 const { dictionarySource } = require("../helpers/dictionary-source.cjs");
+const { verifyContract } = require("../../scripts/lmcp/verify-contract.cjs");
 
-test("真实 1.0.0 应用包：离线 Core Text、随包 Java 与连接服务、资料重启恢复", async ({
+test("真实应用包：离线 Core Text、随包 Java 与连接服务、资料重启恢复", async ({
   desktopFactory,
 }) => {
   // 正式包也真实构建完整 Full 索引，不用小词典替代；有界预算与原生用例一致。
@@ -27,7 +28,8 @@ test("真实 1.0.0 应用包：离线 Core Text、随包 Java 与连接服务、
   expect(fs.existsSync(path.join(resources, "native-host", "host", "main.cjs"))).toBe(true);
   expect(fs.existsSync(path.join(profileDir, "native-messaging/gateway.properties"))).toBe(false);
   expect(desktop.runtime.plugins).toBe(true);
-  expect(desktop.runtime.connectorProtocolVersion).toBe("lmcp/1.0.0");
+  // 期望值来自按摘要和原文字节核验的合同，与实际安装包报告的版本交叉核对。
+  expect(desktop.runtime.connectorProtocolVersion).toBe(`lmcp/${verifyContract().version}`);
   const java = spawnSync(path.join(resources, "runtime/bin/java"), ["-version"], {
     encoding: "utf8",
   });

@@ -1,4 +1,5 @@
 const { DeveloperMonitor } = require("./developer-monitor.cjs");
+const { packageVersion: connectorContractVersion } = require("../../resources/lmcp/contract.json");
 
 const METHODS = Object.freeze([
   "captureAction",
@@ -138,7 +139,8 @@ function createBridge({
       dictionary: "leximeet-dictionary 0.0.5",
       cloud: false,
       plugins: false,
-      connectorProtocolVersion: "lmcp/1.1.0",
+      // 诊断展示本包消费的合同版本。连接握手另由传输 API 版本协商。
+      connectorProtocolVersion: `lmcp/${connectorContractVersion}`,
       app: {
         name: "LexiMeet",
         platform: process.platform,
