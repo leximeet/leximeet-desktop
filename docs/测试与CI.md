@@ -118,9 +118,13 @@ Actions 固定到完整 SHA，检查和构建任务使用只读凭据，只有�
 
 本轮 macOS arm64 安装候选为 1.0.0，DMG 581,939,079 字节、ZIP 580,423,031 字节；实际 Jar 与规范摘要均经物料门禁核对。各次构建的准确摘要以该轮 `BUILD-MANIFEST.json` / `SHA256SUMS` 为准。完整对应源码另附独立摘要，不自动发布。
 
-## 当前正式规范的本机复验
+## 1.2.0 词库与已配对设备的回归
 
-当前 Desktop/Core 消费 LMCP `1.0.0` 的正式 note-only 规范，来源记录见随仓的 `resources/lmcp/source.json`，摘要 `61a44cc2f7f73fef81b007c844e1f2fa4deb955bf21a69236ee7b4f713808c49`。1.0.1 另增加 AI 助手连接（MCP），工具快照在 `resources/mcp/tools-snapshot.json`；LMCP 规范本身仍冻结为 1.0.0。Core 固定于本仓 `core-java` gitlink 的对应提交。构建门禁逐字节验证 17 项 LMCP 规范，业务测试同时拒绝旧字段，包括空值。`scripts/test-desktop.sh --verify` 与 `ci.yml` 已接入 `verify:mcp:contract` 与 `test:mcp`。
+`npm run test:desktop` 覆盖真实 Core Text 词卡、Full 安装与回退、计分判答和应用重启。Full 用例按 Dictionary 0.0.5 发行清单准备资源。`npm run test:connected` 使用实际生产扩展，先让浏览器运行、再启动桌面，保持扩展页面关闭，直到桌面查询到业务在线。随后核对查词、采集与撤权。新版协议来源记录在[随包清单](../resources/lmcp/source.json)，Core 源码固定于 `core-java` gitlink。
+
+## 1.0.0 正式规范的本机复验
+
+以下为 2026 年 10 月的历史记录。该轮 Desktop/Core 消费 LMCP `1.0.0` 的正式 note-only 规范，来源记录见随仓的 `resources/lmcp/source.json`，摘要 `61a44cc2f7f73fef81b007c844e1f2fa4deb955bf21a69236ee7b4f713808c49`。1.0.1 另增加 AI 助手连接（MCP），工具快照在 `resources/mcp/tools-snapshot.json`；LMCP 规范本身仍冻结为 1.0.0。Core 固定于本仓 `core-java` gitlink 的对应提交。构建门禁逐字节验证 17 项 LMCP 规范，业务测试同时拒绝旧字段，包括空值。`scripts/test-desktop.sh --verify` 与 `ci.yml` 已接入 `verify:mcp:contract` 与 `test:mcp`。
 
 2026-10-05 本机复验已通过 Core 174 项/40 套、真实 Core 管理器 9 项、参考 Native Host 传输 47 项、原生 Electron UI 56 项、七天使用 7 项，均零失败、零跳过、零自动重试。Desktop 单元与物料边界检查共 326 项。生产依赖审计为零已知漏洞；完整构建依赖的一项已知问题及约束见[安全与许可](安全与许可.md)。最终应用包的来源、字节数、SHA-256、实际安装和隔离回收结果由 `release:local` 生成的 `BUILD-MANIFEST.json` 与报告记录，不能把上方旧包的字节数视为本次产物。
 
