@@ -116,6 +116,38 @@ test("状态筛选覆盖真实 Core，支持搜索交集、键盘切换与空结
   await expect(rows).toHaveCount(3);
 });
 
+test("遇见记录区分无效日期与无匹配，键盘清除筛选后恢复全部记录", async ({
+  desktopFactory,
+}, info) => {
+  const desktop = await start(desktopFactory);
+  const page = desktop.page;
+  await nav(page, "遇见记录");
+  const rows = page.locator(".encounter-list li");
+  const search = page.getByRole("textbox", { name: "搜索遇见记录" });
+  const from = page.getByLabel("遇见起始日期");
+  const to = page.getByLabel("遇见结束日期");
+  await expect(rows).toHaveCount(3);
+  await search.fill("coherent");
+  await expect(rows).toHaveCount(1);
+  await from.fill("2099-01-01");
+  await to.fill("2000-01-01");
+  await expect(page.getByRole("alert")).toHaveText("开始日期不能晚于结束日期");
+  await page.screenshot({ path: info.outputPath("invalid-dates.png") });
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "没有匹配的遇见" })).toHaveCount(0);
+  await from.fill("1999-01-01");
+  await expect(page.getByRole("heading", { name: "没有匹配的遇见" })).toBeVisible();
+  const clear = page.getByRole("button", { name: "清除筛选", exact: true });
+  await clear.focus();
+  await page.keyboard.press("Enter");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
+  await expect(from).toHaveValue("");
+  await expect(to).toHaveValue("");
+  await expect(rows).toHaveCount(3);
+  expect(desktop.pageErrors).toEqual([]);
+});
+
 test("遇见语境小于单词，安全高亮且长路径在窄窗口内换行", async ({ desktopFactory }) => {
   const desktop = await start(desktopFactory),
     page = desktop.page;
