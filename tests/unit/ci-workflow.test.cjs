@@ -22,7 +22,7 @@ test("CI 按平台拆开 smoke，lint 不阻塞，超时与 concurrency 符合�
   assert.equal(/name: macOS journey[\s\S]*?timeout-minutes: 25/.test(workflow), true);
   assert.equal(/name: macOS package[\s\S]*?timeout-minutes: 25/.test(workflow), true);
   assert.equal(/name: Ubuntu core-cross[\s\S]*?timeout-minutes: 25/.test(workflow), true);
-  assert.equal(/name: Windows core-cross[\s\S]*?timeout-minutes: 20/.test(workflow), true);
+  assert.equal(/name: Windows core-cross[\s\S]*?timeout-minutes: 35/.test(workflow), true);
   assert.equal(/name: Windows package[\s\S]*?timeout-minutes: 25/.test(workflow), true);
   assert.equal(
     /name: Install smoke \(windows-2025, nsis\)[\s\S]*?needs: windows-package/.test(workflow),
@@ -47,4 +47,29 @@ test("CI 按平台拆开 smoke，lint 不阻塞，超时与 concurrency 符合�
   assert.equal(setup.includes("text-dictionary-index.cjs"), true);
   assert.equal(workflow.includes(".runtime/electron-builder"), true);
   assert.equal(workflow.includes("protectWindowsPath"), true);
+});
+
+// 覆盖发布工作流、复用 CI、复用 action 和实际调用的 PowerShell 脚本。
+test("Windows 安装与升级在 runner 原有防护设置下执行", () => {
+  const root = path.resolve(__dirname, "../..");
+  const candidate = fs.readFileSync(path.join(root, ".github/workflows/candidate.yml"), "utf8");
+  const powershell = fs
+    .readdirSync(path.join(root, "scripts"))
+    .filter((name) => name.endsWith(".ps1"));
+  for (const file of [
+    workflow,
+    candidate,
+    setup,
+    ...powershell.map((name) => fs.readFileSync(path.join(root, "scripts", name), "utf8")),
+  ]) {
+    assert.doesNotMatch(file, /\b(?:Add|Set|Remove)-MpPreference\b/i);
+  }
+  for (const file of [workflow, candidate]) {
+    assert.match(file, /verify-defender\.ps1 -RequireRealtime -AtInstallStart/);
+    assert.match(file, /scripts\/test-windows-installed-upgrade\.cjs/);
+    assert.match(
+      file,
+      /id: windows_install[\s\S]+?-RequireRealtime[\s\S]+?!cancelled\(\).*steps\.windows_install\.outcome == 'success'/,
+    );
+  }
 });

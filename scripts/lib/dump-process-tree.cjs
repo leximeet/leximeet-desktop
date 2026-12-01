@@ -1,11 +1,28 @@
 "use strict";
 const { execFileSync } = require("node:child_process");
+const { basename } = require("node:path");
 
-/** Windows 用 CIM，才能带上父进程 PID；tasklist /V 没有 PPID。 */
+const maxProcesses = 64;
+const runtimeName =
+  /^(?:javaw?|node|npm|mvn|(?:Electron|LexiMeet)(?: Helper(?: \((?:Renderer|GPU|Plugin|Utility)\))?)?)$/i;
+// 进程参数可能携带本机 Core 的短期凭据。只查询名称和调度信息。
 const WINDOWS_PROCESS_TREE_SCRIPT =
-  "Get-CimInstance -ClassName Win32_Process | Select-Object ProcessId,ParentProcessId,Name | Format-Table -AutoSize | Out-String -Width 240";
+  "Get-CimInstance -ClassName Win32_Process | Where-Object { $_.Name -in 'java.exe','javaw.exe','node.exe','electron.exe','LexiMeet.exe' } | " +
+  `Select-Object -First ${maxProcesses} -Property ProcessId,ParentProcessId,Name | Format-Table -AutoSize | Out-String -Width 100`;
 
-/** CI 挂起时打印本机进程表，便于区分 javaw/java/node 谁没退出。不按名称杀进程。 */
+function formatUnixProcesses(output) {
+  const rows = ["PID PPID STAT ELAPSED NAME"];
+  for (const line of output.split("\n")) {
+    const fields = /^\s*(\d+)\s+(\d+)\s+([\w<+>-]+)\s+([\d:-]+)\s+(.+?)\s*$/.exec(line);
+    if (!fields) continue;
+    const name = basename(fields[5]);
+    if (!runtimeName.test(name)) continue;
+    rows.push(`${fields[1]} ${fields[2]} ${fields[3]} ${fields[4]} ${name}`);
+    if (rows.length > maxProcesses) break;
+  }
+  return rows.join("\n");
+}
+
 function dumpProcessTree(reason = "进程仍在运行", run = execFileSync) {
   console.error(`\n[进程树诊断] ${reason}`);
   try {
@@ -17,8 +34,6 @@ function dumpProcessTree(reason = "进程仍在运行", run = execFileSync) {
         [
           "-NoProfile",
           "-NonInteractive",
-          "-ExecutionPolicy",
-          "Bypass",
           "-EncodedCommand",
           encodePowerShell(
             `$ProgressPreference = 'SilentlyContinue'; ${WINDOWS_PROCESS_TREE_SCRIPT}`,
@@ -28,13 +43,16 @@ function dumpProcessTree(reason = "进程仍在运行", run = execFileSync) {
       );
       return;
     }
-    run("ps", ["-ax", "-o", "pid,ppid,stat,etime,command"], {
-      stdio: "inherit",
+    const rows = run("ps", ["-ax", "-o", "pid=,ppid=,stat=,etime=,comm="], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 2 * 1024 * 1024,
       timeout: 10000,
     });
-  } catch (error) {
-    console.error(`无法打印进程树：${error.message}`);
+    console.error(formatUnixProcesses(rows));
+  } catch {
+    console.error("无法读取进程状态");
   }
 }
 
-module.exports = { dumpProcessTree, WINDOWS_PROCESS_TREE_SCRIPT };
+module.exports = { dumpProcessTree, formatUnixProcesses, WINDOWS_PROCESS_TREE_SCRIPT };

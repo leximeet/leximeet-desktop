@@ -77,7 +77,7 @@
     "canvas-confetti": "1.9.4",
     "ee-core": "5.0.1",
     "https-proxy-agent": "7.0.6",
-    "ws": "8.22.0"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.25.1",
@@ -205,5 +205,13 @@
       "deleteAppDataOnUninstall": false
     },
     "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "$ws"
+    },
+    "socket.io-adapter": {
+      "ws": "$ws"
+    }
   }
 }

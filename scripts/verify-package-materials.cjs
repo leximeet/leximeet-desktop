@@ -107,6 +107,19 @@ function verifyPackageMaterials({ projectDir, resourcesDir }) {
     }
   compare("core/leximeet-core.jar", "core-java/target/leximeet-core.jar");
   const configuration = JSON.parse(readWithin(projectDir, "package.json"));
+  // 发布包的每份 ws（含嵌套依赖）都必须来自本轮安装的固定版本。
+  const wsRoot = "node_modules/ws";
+  const wsPackage = wsRoot + "/package.json";
+  if (!asarKeyByPosix.has(wsPackage)) throw new Error("实际包缺少 ws");
+  for (const file of asarKeyByPosix.keys()) {
+    if (file !== wsPackage && !file.endsWith("/" + wsPackage)) continue;
+    if (JSON.parse(fromAsar(file)()).version !== configuration.dependencies.ws)
+      throw new Error(`实际包的 ws 版本与项目不一致：${file}`);
+    for (const name of filesWithin(path.join(projectDir, wsRoot, "lib"))) {
+      const bundled = path.posix.join(path.posix.dirname(file), "lib", name);
+      compare(`app.asar/${bundled}`, `${wsRoot}/lib/${name}`, fromAsar(bundled));
+    }
+  }
   const dictionary = configuration.build.extraResources.find((entry) => entry.to === "dictionary");
   if (!dictionary?.filter?.includes("DATA-LICENSE.md") || !dictionary.filter.includes("LICENSE"))
     throw new Error("打包配置没有明确保留公共词典许可");

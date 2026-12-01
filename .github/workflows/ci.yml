@@ -223,7 +223,7 @@ jobs:
   windows-core:
     name: Windows core-cross
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash
@@ -234,7 +234,7 @@ jobs:
           submodules: recursive
           persist-credentials: false
       - uses: ./.github/actions/setup-ci
-      - name: Exclude Defender from Core unit-test copies only
+      - name: Prepare the private Core test directory
         shell: pwsh
         run: |
           $tmp = Join-Path "${{ github.workspace }}" ".runtime/ci-tmp"
@@ -243,17 +243,8 @@ jobs:
           echo "TMP=$tmp" >> $env:GITHUB_ENV
           echo "TEMP=$tmp" >> $env:GITHUB_ENV
           echo "TMPDIR=$tmp" >> $env:GITHUB_ENV
-          $paths = @("${{ github.workspace }}", "${{ runner.temp }}", $tmp)
-          foreach ($path in ($paths | Select-Object -Unique)) {
-            if ($path) {
-              try { Add-MpPreference -ExclusionPath $path } catch { Write-Warning $_ }
-            }
-          }
-          foreach ($proc in @("java.exe", "javaw.exe")) {
-            try { Add-MpPreference -ExclusionProcess $proc } catch { Write-Warning $_ }
-          }
       - name: Cross-platform core gate
-        timeout-minutes: 18
+        timeout-minutes: 28
         run: node scripts/verify-cross.cjs
       - name: Verify actual Core Jar, SBOM and original license bytes
         run: python3 core-java/scripts/verify-release.py
@@ -292,13 +283,13 @@ jobs:
         run: |
           mkdir -p test-results/package-materials
           node scripts/verify-package-materials.cjs > test-results/package-materials/results.json
-      - name: Confirm Windows Defender stays on for first launch
+      - name: Record the Windows antivirus state before installation
         if: inputs.verify_previous_release
         shell: pwsh
         run: ./scripts/verify-defender.ps1
       - name: Verify upgrade from the previous public release
         if: inputs.verify_previous_release
-        run: node scripts/verify-previous-release.cjs
+        run: node scripts/test-windows-installed-upgrade.cjs
       - name: Upload installer for Windows smoke
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -323,7 +314,7 @@ jobs:
     name: Install smoke (windows-2025, nsis)
     needs: windows-package
     runs-on: windows-2025
-    timeout-minutes: 10
+    timeout-minutes: 24
     defaults:
       run:
         shell: bash
@@ -361,11 +352,20 @@ jobs:
           if (!match) throw new Error(`pkg 中没有 ${kind} 安装包`);
           fs.appendFileSync(process.env.GITHUB_ENV, `LEXIMEET_INSTALLER=${match}\nLEXIMEET_INSTALL_KIND=${kind}\n`);
           NODE
-      - name: Confirm Windows Defender stays on for first launch
+      - name: Record the Windows antivirus state before installation
+        id: protection
         shell: pwsh
         run: ./scripts/verify-defender.ps1
       - name: L2 install, start, Core/MCP, uninstall
+        id: windows_install
         run: node scripts/install-smoke.cjs
+      - name: Verify that real-time protection was enabled during the installation check
+        shell: pwsh
+        run: ./scripts/verify-defender.ps1 -RequireRealtime -AtInstallStart '${{ steps.protection.outputs.realtime }}'
+      - name: Upgrade the installed public version using the native Windows UI
+        if: ${{ !cancelled() && steps.windows_install.outcome == 'success' }}
+        timeout-minutes: 16
+        run: node scripts/test-windows-installed-upgrade.cjs
 
   install-smoke-linux:
     name: Install smoke (ubuntu-24.04, ${{ matrix.kind }})
