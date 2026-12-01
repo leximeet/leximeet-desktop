@@ -4,6 +4,8 @@ const { spawnSync } = require("node:child_process");
 const { dumpProcessTree } = require("./dump-process-tree.cjs");
 
 const root = path.resolve(__dirname, "../..");
+const hostedMac =
+  process.platform === "darwin" && process.env.RUNNER_ENVIRONMENT === "github-hosted";
 
 const DEFAULT_BUDGET_MS = Object.freeze({
   "verify:lmcp:contract": 60000,
@@ -14,7 +16,8 @@ const DEFAULT_BUDGET_MS = Object.freeze({
   "test:integration": 180000,
   "test:lmcp:transport": 420000,
   "test:mcp": 180000,
-  "test:desktop": 900000,
+  // 托管 macOS 的 58 个串行桌面用例在较慢机器上超过 15 分钟。单用例时限单独执行。
+  "test:desktop": (hostedMac ? 22 : 15) * 60000,
 });
 
 function runNpmScripts(scripts, { budgets = DEFAULT_BUDGET_MS, cwd = root } = {}) {
