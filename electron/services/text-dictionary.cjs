@@ -130,6 +130,10 @@ class TextDictionaryService {
     if (!input || Object.keys(input).some((key) => !["action", "edition"].includes(key)))
       throw new Error("词典操作参数无效");
     if (input.action === "status") return Promise.resolve(this.status());
+    if (input.action === "estimateFull")
+      return this.downloadPlan(manifest(this.bundledPath), "full-text").then(
+        ({ deltaBytes }) => deltaBytes,
+      );
     if (input.action === "cancel") {
       this.operation?.abort();
       return Promise.resolve(this.status());
@@ -142,6 +146,37 @@ class TextDictionaryService {
       throw new Error("仅支持安装 Core / Full Text");
     if (this.operation) throw new Error("已有词典更新正在进行");
     return this.install(input.edition);
+  }
+  async downloadPlan(release, edition, signal) {
+    const missing = [],
+      bundled = [];
+    let deltaBytes = 0,
+      reusedBytes = 0;
+    for (const name of assetsFor(release, edition)) {
+      signal?.throwIfAborted();
+      const asset = release.assets[name];
+      const cached = path.join(this.directory, "assets", name);
+      const packaged = path.join(this.bundledPath, name);
+      let found = false;
+      for (const file of [cached, packaged]) {
+        const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+        if (
+          stat?.isFile() &&
+          stat.size === asset.bytes &&
+          (await hashFile(file)) === asset.sha256
+        ) {
+          if (file === packaged) bundled.push(name);
+          reusedBytes += asset.bytes;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        missing.push(name);
+        deltaBytes += asset.bytes;
+      }
+    }
+    return { missing, bundled, deltaBytes, reusedBytes };
   }
   async install(edition) {
     const controller = new AbortController();
@@ -156,24 +191,16 @@ class TextDictionaryService {
         path.join(this.bundledPath, "release.json"),
         path.join(source, "release.json"),
       );
-      const assets = assetsFor(release, edition);
-      const missing = [];
-      let reusedBytes = 0;
-      for (const name of assets) {
-        controller.signal.throwIfAborted();
-        const file = path.join(source, name),
-          bundled = path.join(this.bundledPath, name),
-          asset = release.assets[name];
-        if (!fs.existsSync(file) && fs.existsSync(bundled)) fs.copyFileSync(bundled, file);
-        if (
-          fs.existsSync(file) &&
-          fs.statSync(file).size === asset.bytes &&
-          (await hashFile(file)) === asset.sha256
-        )
-          reusedBytes += asset.bytes;
-        else missing.push(name);
+      const { missing, bundled, deltaBytes, reusedBytes } = await this.downloadPlan(
+        release,
+        edition,
+        controller.signal,
+      );
+      for (const name of bundled) {
+        const partial = path.join(staging, name);
+        fs.copyFileSync(path.join(this.bundledPath, name), partial);
+        fs.renameSync(partial, path.join(source, name));
       }
-      const deltaBytes = missing.reduce((sum, name) => sum + release.assets[name].bytes, 0);
       const disk = fs.statfsSync(this.directory);
       if (disk.bavail * disk.bsize < deltaBytes + (edition === "full-text" ? 2 : 1) * 1024 ** 3)
         throw new Error("空间不足，请为词典安装预留至少 1–2 GiB");

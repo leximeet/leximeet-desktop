@@ -147,3 +147,30 @@ test("升级保留上一份公共词包，可明确回退并在重启后继续�
   assert.equal(service.status().active.edition, "full-text");
   assert.equal(service.status().previous.version, "0.0.5");
 });
+
+test("Full 估算只扣除校验通过的缓存或随包文件", async (t) => {
+  const { service } = await fixture(t);
+  const estimate = () => service.action({ action: "estimateFull" });
+  const total = await estimate();
+  const name = "DATA-LICENSE.md";
+  const good = fs.readFileSync(path.resolve(__dirname, "../../resources/dictionary", name));
+  const cache = path.join(service.directory, "assets");
+  fs.mkdirSync(cache);
+  fs.writeFileSync(path.join(cache, name), Buffer.alloc(good.length));
+  assert.equal(await estimate(), total);
+  fs.writeFileSync(path.join(service.bundledPath, name), good);
+  assert.equal(await estimate(), total - good.length);
+  fs.writeFileSync(path.join(cache, name), good);
+  assert.equal(await estimate(), total - good.length);
+  fs.unlinkSync(path.join(service.bundledPath, name));
+  assert.equal(await estimate(), total - good.length);
+});
+test("缺失或未经校验的发行清单不能生成下载量", async (t) => {
+  const { service } = await fixture(t);
+  const file = path.join(service.bundledPath, "release.json");
+  for (const invalid of [null, "{}"]) {
+    if (invalid === null) fs.unlinkSync(file);
+    else fs.writeFileSync(file, invalid);
+    await assert.rejects(async () => service.action({ action: "estimateFull" }));
+  }
+});

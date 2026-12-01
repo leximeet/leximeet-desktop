@@ -86,6 +86,9 @@ test("桌面布局真实窗口：保留同尺寸的引导、今日、词库与�
       .toBeLessThan(45);
   await capture(desktop, "plan-light", phase);
   await nav(desktop, "词库中心");
+  await expect(
+    desktop.page.getByRole("button", { name: /增量升级 Full.*预计下载 79\.14 MB/ }),
+  ).toBeVisible();
   await capture(desktop, "dictionary-light", phase);
   await nav(desktop, "练习中心");
   await expect(desktop.page.locator(".practice-list-table")).toBeVisible();
