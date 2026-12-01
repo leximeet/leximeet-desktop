@@ -127,6 +127,7 @@ function createDesktopFactory(testInfo) {
       extraEnv,
     });
     if (process.platform === "win32") {
+      env.HOME = profileDir;
       env.USERPROFILE = profileDir;
       env.APPDATA = path.join(profileDir, "AppData", "Roaming");
       env.LOCALAPPDATA = path.join(profileDir, "AppData", "Local");
@@ -146,6 +147,24 @@ function createDesktopFactory(testInfo) {
       Number(extraEnv.LEXIMEET_TEST_SEED_INDEX) > 0
         ? Math.max(120000, coreStartTimeoutMs() + 15000)
         : Math.max(60000, coreStartTimeoutMs() + 15000);
+    // 只探测本例固定文件是否出现，不读取库、描述符内容、系统进程表或凭据。
+    const milestones = {};
+    const started = Date.now();
+    const sample = () => {
+      for (const [name, file] of Object.entries({
+        profile: "profile.json",
+        database: "core/leximeet.sqlite",
+        mcpDescriptor: "mcp/mcp-uds.json",
+        lmcpDescriptor: "native-messaging/lmcp-uds.json",
+      })) {
+        if (!(name in milestones) && fs.existsSync(path.join(profileDir, file)))
+          milestones[name] = Date.now() - started;
+      }
+    };
+    const watchStartup =
+      process.platform === "win32" &&
+      ["upgrade", "install-upgrade"].includes(process.env.LEXIMEET_TEST_SUITE);
+    const timer = watchStartup ? setInterval(sample, 1000) : null;
     let app;
     let child;
     let session;
@@ -348,6 +367,21 @@ function createDesktopFactory(testInfo) {
         await attachText(`${label}-startup.log`, output.join(""));
       }
       throw error;
+    } finally {
+      if (timer) {
+        clearInterval(timer);
+        sample();
+        console.log(
+          "[Windows startup]",
+          JSON.stringify({
+            label,
+            elapsedMs: Date.now() - started,
+            appHandle: Boolean(app),
+            mainPage: Boolean(session?.page),
+            firstObservedMs: milestones,
+          }),
+        );
+      }
     }
     async function close(target) {
       if (target.closed) return;

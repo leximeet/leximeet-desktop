@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const { createInstallation } = require("./lib/installer.cjs");
 const { hashFile } = require("../electron/services/text-dictionary-index.cjs");
 
@@ -35,14 +35,46 @@ async function main() {
       { stdio: "inherit" },
     );
     if ((await hashFile(file)) !== digest) throw new Error("旧安装包与正式发行摘要不符");
+    const failed = [];
     const installation = createInstallation();
     try {
       env.LEXIMEET_UPGRADE_FROM = installation.install(file);
-      run("upgrade");
+      try {
+        run("upgrade");
+      } catch (error) {
+        if (process.platform !== "win32") throw error;
+        failed.push("upgrade");
+      }
     } finally {
       installation.cleanup();
     }
-    run("install-upgrade");
+    try {
+      run("install-upgrade");
+    } catch (error) {
+      if (process.platform !== "win32") throw error;
+      failed.push("install-upgrade");
+    }
+    if (failed.length) {
+      // 两套升级断言独立执行；同一 runner 再从默认位置普通启动同一个旧安装包作对照。
+      // 只输出结果及固定错误类别，不转发 MCP 描述符、路径或原始 stderr。
+      const control = spawnSync(process.execPath, ["scripts/install-smoke.cjs"], {
+        env: { ...env, LEXIMEET_INSTALLER: file, LEXIMEET_INSTALL_KIND: "nsis" },
+        encoding: "utf8",
+        timeout: 300000,
+        maxBuffer: 1024 * 1024,
+      });
+      console.log(
+        "[Windows 1.1.0 native control]",
+        JSON.stringify({
+          exitCode: control.status,
+          timeout: control.error?.code === "ETIMEDOUT",
+          coreQueryPassed: control.status === 0 && /"ok": true/.test(control.stdout || ""),
+          pipeAclError: /NAMED_PIPE_ACL_FAILED/.test(control.stderr || ""),
+          descriptorTimeout: /Core \/ MCP 描述符 超时/.test(control.stderr || ""),
+        }),
+      );
+      throw new Error("Windows 升级验收失败：" + failed.join(", "));
+    }
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
