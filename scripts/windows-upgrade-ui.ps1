@@ -140,10 +140,13 @@ try {
         $box = Wait-Control ('关联单词本 ' + $env:OLD_BOOK) $types::CheckBox
         $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
         if ($toggle.Current.ToggleState -ne 'On') { $toggle.Toggle() }
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        while ($toggle.Current.ToggleState -ne 'On' -and $clock.Elapsed.TotalSeconds -lt 8) { Start-Sleep -Milliseconds 150 }
+        if ($toggle.Current.ToggleState -ne 'On') { throw '词卡未选中合成词本' }
         Invoke-Button '保存笔记与归类'
         Invoke-Button '收起编辑'
         $null = Wait-Control $env:OLD_NOTE $types::Text
-        Write-Host '旧版界面已保存单词、语境、笔记与词本归类'
+        Write-Host '旧版界面已回显遇见与保存后的笔记'
     }
     if ($Phase -eq 'upgrade') { Write-Encounter $env:NEW_WORD $env:NEW_CONTEXT; Write-Host '候选界面保存并读回' }
     if ($Phase -eq 'reopen') { Read-Encounter $env:NEW_WORD $env:NEW_CONTEXT; Write-Host '重新打开后读回新旧句' }

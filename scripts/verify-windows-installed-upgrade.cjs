@@ -28,12 +28,13 @@ function readRecords(profile, count) {
   const db = new DatabaseSync(path.join(profile, "core", "leximeet.sqlite"), { readOnly: true });
   try {
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, 100);
+    // 公共词条的 normalized 是 public:entryId。用页面显示的词和完整原句定位资料，再比对持久 ID。
     const query = db.prepare(
-      "SELECT w.id AS wordId, e.id AS encounterId FROM words w JOIN encounters e ON e.word_id = w.id WHERE w.normalized = ? AND e.context = ?",
+      "SELECT w.id AS wordId, e.id AS encounterId FROM words w JOIN encounters e ON e.word_id = w.id WHERE w.word = ? AND e.context = ?",
     );
     const membership = db
       .prepare(
-        "SELECT b.id FROM books b JOIN word_books wb ON wb.book_id = b.id JOIN words w ON w.id = wb.word_id WHERE b.name = ? AND w.normalized = ? AND w.note = ?",
+        "SELECT b.id FROM books b JOIN word_books wb ON wb.book_id = b.id JOIN words w ON w.id = wb.word_id WHERE b.name = ? AND w.word = ? AND w.note = ?",
       )
       .all(book, words[0][0], note);
     assert.equal(membership.length, 1, "旧词本、笔记与归类应保留");
@@ -128,6 +129,7 @@ async function main() {
       const oldExe = installation.install(oldInstaller);
       open("old", oldExe);
       const before = readRecords(profile, 1);
+      console.log("已核对旧安装物写入的词条、遇见、笔记与词本关系");
       const newExe = installation.install(path.join(temp, newName));
       assert.equal(newExe, oldExe, "新旧版必须安装到同一位置");
       open("upgrade", newExe);
