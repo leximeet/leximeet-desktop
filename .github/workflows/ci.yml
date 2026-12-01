@@ -357,13 +357,15 @@ jobs:
         shell: pwsh
         run: ./scripts/verify-defender.ps1
       - name: L2 install, start, Core/MCP, uninstall
+        id: windows_install
         run: node scripts/install-smoke.cjs
-      - name: Upgrade the installed public version using the native Windows UI
-        timeout-minutes: 16
-        run: node scripts/test-windows-installed-upgrade.cjs
       - name: Verify that real-time protection was enabled during the installation check
         shell: pwsh
         run: ./scripts/verify-defender.ps1 -RequireRealtime -AtInstallStart '${{ steps.protection.outputs.realtime }}'
+      - name: Upgrade the installed public version using the native Windows UI
+        if: ${{ !cancelled() && steps.windows_install.outcome == 'success' }}
+        timeout-minutes: 16
+        run: node scripts/test-windows-installed-upgrade.cjs
 
   install-smoke-linux:
     name: Install smoke (ubuntu-24.04, ${{ matrix.kind }})

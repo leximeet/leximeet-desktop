@@ -220,6 +220,7 @@ jobs:
         shell: pwsh
         run: ./scripts/verify-defender.ps1
       - name: 验证 Windows NSIS 的正常安装、启动、查词和卸载
+        id: windows_install
         if: runner.os == 'Windows'
         run: |
           # 与已通过的独立 Windows 安装门禁使用相同入口，直接启动候选安装器及其安装的应用。
@@ -232,16 +233,16 @@ jobs:
             node scripts/record-package-check.cjs install failed
             exit 1
           fi
-      - name: 用公开旧版实际写入并覆盖安装本次 Windows 候选
-        if: runner.os == 'Windows'
-        timeout-minutes: 16
-        run: |
-          node scripts/test-windows-installed-upgrade.cjs
-          node scripts/record-package-check.cjs upgrade passed
       - name: 核对本次 Windows 安装器在实时保护下实装
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/verify-defender.ps1 -RequireRealtime -AtInstallStart '${{ steps.protection.outputs.realtime }}'
+      - name: 用公开旧版实际写入并覆盖安装本次 Windows 候选
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.windows_install.outcome == 'success' }}
+        timeout-minutes: 16
+        run: |
+          node scripts/test-windows-installed-upgrade.cjs
+          node scripts/record-package-check.cjs upgrade passed
       - name: 用公开旧版验证本次 macOS 和 Linux 安装物
         if: runner.os != 'Windows'
         run: |
@@ -344,6 +345,8 @@ jobs:
           const javaValue = key => new RegExp(`^${key}="([^"\\r\\n]+)"$`, 'm').exec(javaRelease)?.[1];
           const javaBuild = { version: javaValue('JAVA_VERSION'), implementor: javaValue('IMPLEMENTOR'), implementorVersion: javaValue('IMPLEMENTOR_VERSION') || null };
           if (!javaBuild.version || !javaBuild.implementor) throw new Error('缺少实际 JDK 补丁版本或供应商，拒绝生成来源不完整的候选。');
+          const manifest = JSON.parse(fs.readFileSync(path.join(resolvePackageOutput(process.cwd()), 'BUILD-MANIFEST.json'), 'utf8'));
+          if (manifest.verification?.upgrade !== 'passed') throw new Error('缺少当前安装物升级成功的记录。');
           const metadata = {
             version: process.env.LEXIMEET_BUILD_VERSION || require('./package.json').version,
             platform: process.platform,
@@ -353,7 +356,7 @@ jobs:
             javaBuild,
             runId: process.env.GITHUB_RUN_ID,
             signed: false,
-            upgradeVerified: true
+            upgradeVerified: manifest.verification.upgrade === 'passed'
           };
           fs.writeFileSync('candidate-output/metadata.json', `${JSON.stringify(metadata, null, 2)}\n`);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `候选包：${metadata.platform}/${metadata.arch} ${metadata.version}。已使用公开 1.1.0 完成安装和升级验收。\n`);

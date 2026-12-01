@@ -1,6 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { DatabaseSync, backup } = require("node:sqlite");
@@ -48,15 +49,18 @@ async function keepDatabase(filename, copy) {
 async function verify() {
   const env = process.env;
   assert(process.platform === "win32" && process.arch === "x64");
-  assert(env.GITHUB_ACTIONS === "true" && env.RUNNER_ENVIRONMENT === "github-hosted");
+  const hosted = env.GITHUB_ACTIONS === "true" && env.RUNNER_ENVIRONMENT === "github-hosted";
+  assert(hosted || env.LEXIMEET_DISPOSABLE_MACHINE === "1", "需要一次性的 Windows 验收环境");
   const next = env.LEXIMEET_INSTALLER || findArtifact("installer", undefined, "exe");
   const version = env.LEXIMEET_BUILD_VERSION || require("../package.json").version;
-  const root = fs.mkdtempSync(path.join(env.RUNNER_TEMP, "leximeet-windows-upgrade-"));
+  const testTemp = env.RUNNER_TEMP || os.tmpdir();
+  const root = fs.mkdtempSync(path.join(testTemp, "leximeet-windows-upgrade-"));
   const profile = path.join(root, "profile");
   const db = path.join(profile, "core", "leximeet.sqlite");
   const appEnv = {
     ...env,
     ...sample,
+    RUNNER_TEMP: testTemp,
     UPGRADE_PRODUCT_VERSION: version,
     LEXIMEET_PROFILE: "local",
     LEXIMEET_DATA_DIR: profile,

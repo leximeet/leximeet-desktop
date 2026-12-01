@@ -67,5 +67,9 @@ test("Windows 安装与升级在 runner 原有防护设置下执行", () => {
   for (const file of [workflow, candidate]) {
     assert.match(file, /verify-defender\.ps1 -RequireRealtime -AtInstallStart/);
     assert.match(file, /scripts\/test-windows-installed-upgrade\.cjs/);
+    assert.match(
+      file,
+      /id: windows_install[\s\S]+?-RequireRealtime[\s\S]+?!cancelled\(\).*steps\.windows_install\.outcome == 'success'/,
+    );
   }
 });

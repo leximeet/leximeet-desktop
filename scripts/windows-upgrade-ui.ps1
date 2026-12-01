@@ -4,10 +4,11 @@ param(
     [Parameter(Mandatory)][string]$Executable
 )
 $ErrorActionPreference = 'Stop'
-if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
+$hosted = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'
+if ((-not $hosted -and $env:LEXIMEET_DISPOSABLE_MACHINE -ne '1') -or
     $env:LEXIMEET_PROFILE -ne 'local' -or $env:LEXIMEET_TEST_SILENT -or
     -not $env:LEXIMEET_DATA_DIR.StartsWith(($env:RUNNER_TEMP + '\leximeet-windows-upgrade-'), [StringComparison]::OrdinalIgnoreCase)) {
-    throw '需要一次性托管 Windows 云机与专用资料目录'
+    throw '需要一次性 Windows 云机与专用资料目录'
 }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $UI = [System.Windows.Automation.AutomationElement]
