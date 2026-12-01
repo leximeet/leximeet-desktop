@@ -312,7 +312,7 @@ class JavaRuntime {
     return result;
   }
   // 文件流只在 Main 与 Core 之间传递，不将大备份或本机路径交给 Renderer。
-  async archiveResponse(route, method, body) {
+  async archiveResponse(route, method, body, digest) {
     if (!this.port || this.stopping) throw new Error("本地核心未连接，请重新启动词遇");
     const generation = this.generation;
     let response;
@@ -322,6 +322,7 @@ class JavaRuntime {
         headers: {
           Authorization: `Bearer ${this.token}`,
           ...(method === "POST" ? { "Content-Type": "application/vnd.sqlite3" } : {}),
+          ...(digest ? { "X-Leximeet-Preview-SHA256": digest } : {}),
         },
         body,
         ...(body ? { duplex: "half" } : {}),
@@ -371,7 +372,14 @@ class JavaRuntime {
       fs.rmSync(temporary, { force: true });
     }
   }
-  async restoreArchiveFrom(file) {
+  async previewArchive(file) {
+    return this.uploadArchive(file, "/api/preview-archive");
+  }
+  async restoreArchiveFrom(file, digest) {
+    if (!/^[0-9a-f]{64}$/.test(digest)) throw new Error("请先重新预览备份");
+    return this.uploadArchive(file, "/api/restore-archive", digest);
+  }
+  async uploadArchive(file, route, digest) {
     let stats;
     try {
       stats = fs.statSync(file);
@@ -381,9 +389,10 @@ class JavaRuntime {
     if (!stats.isFile() || stats.size > MAX_ARCHIVE_BYTES)
       throw new Error("备份文件不是普通文件或超过 2 GiB");
     const { response, generation } = await this.archiveResponse(
-      "/api/restore-archive",
+      route,
       "POST",
       fs.createReadStream(file),
+      digest,
     );
     const result = await response.json();
     if (generation !== this.generation) throw new Error("本次备份操作所属核心已重启，请重试");

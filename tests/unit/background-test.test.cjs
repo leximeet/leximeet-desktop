@@ -195,12 +195,16 @@ test("测试环境隔离优先且 trace 不继承宿主凭证或 Node 注入", (
     seed: true,
     inherited: {
       PATH: "/tools",
+      SystemDrive: "C:",
+      ProgramData: "C:\\ProgramData",
       AWS_SECRET_ACCESS_KEY: "private",
       ELECTRON_RUN_AS_NODE: "1",
       NODE_OPTIONS: "unsafe",
     },
     extraEnv: { LEXIMEET_TEST_CLIPBOARD_TEXT: "apple" },
   });
+  assert.equal(env.SystemDrive, "C:");
+  assert.equal(env.ProgramData, "C:\\ProgramData");
   assert.equal(env.LEXIMEET_TEST_SILENT, "1");
   assert.equal(env.LEXIMEET_DATA_DIR, "/owned/profile");
   assert.equal(env.LEXIMEET_SEED_DEMO, "1");

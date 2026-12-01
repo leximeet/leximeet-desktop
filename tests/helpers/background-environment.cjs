@@ -1,4 +1,5 @@
 "use strict";
+const path = require("node:path");
 
 // trace 中只能继承工具运行必需的环境，不把操作者的云端凭证带入报告。
 const INHERITED = [
@@ -15,6 +16,15 @@ const INHERITED = [
   "TMP",
   "SystemRoot",
   "WINDIR",
+  // Windows 图形进程通过这些标准路径查找系统组件；继续只继承列出的变量。
+  "SystemDrive",
+  "ProgramData",
+  "ALLUSERSPROFILE",
+  "ProgramFiles",
+  "ProgramFiles(x86)",
+  "ProgramW6432",
+  "CommonProgramFiles",
+  "CommonProgramFiles(x86)",
   "COMSPEC",
   "APPDATA",
   "LOCALAPPDATA",
@@ -48,6 +58,10 @@ function backgroundEnvironment({
     ...Object.fromEntries(
       INHERITED.filter((key) => inherited[key] !== undefined).map((key) => [key, inherited[key]]),
     ),
+    // Linux 的 MCP 启动脚本和桌面登记也跟随本例的隔离资料。
+    ...(process.platform === "linux"
+      ? { XDG_CONFIG_HOME: path.join(profileDir, "xdg-config") }
+      : {}),
     ...extraEnv,
     LEXIMEET_PROFILE: "test",
     LEXIMEET_DATA_DIR: profileDir,

@@ -435,7 +435,19 @@ async function appearance(patch) {
         <section class="settings-section" v-show="panel === 'data'">
           <h2>本机数据</h2>
           <button class="button" @click="native('showDataFolder')"> 打开资料目录 </button>
-          <p class="muted">学习资料保存在本机，导入和导出将在后续版本开放。</p>
+          <template v-if="runtime?.capabilities?.fileBackups?.status === 'available'">
+            <p class="muted"
+              >备份包含个人学习资料。恢复时可预览内容，确认后先保留当前库。插件配对授权仅限本机。</p
+            >
+            <div class="row">
+              <button class="button" :disabled="busy" @click="native('exportArchive')"
+                >创建备份</button
+              >
+              <button class="button" :disabled="busy" @click="native('restoreArchive')"
+                >从备份恢复</button
+              >
+            </div>
+          </template>
           <details class="data-location">
             <summary>资料位置与诊断</summary>
             <p class="muted break-word"> {{ runtime?.profile }} · {{ runtime?.dataDir }} </p>

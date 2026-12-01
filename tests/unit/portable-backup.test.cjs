@@ -51,7 +51,11 @@ test("文件备份只能使用 Main 命名动作和隔离资料路径，恢复�
       fs.writeFileSync(destination, "test archive");
       return { bytes: 12 };
     },
-    async restoreArchiveFrom(source) {
+    async previewArchive() {
+      return { words: 1, encounters: 2, practiceFacts: 3, sha256: "a".repeat(64) };
+    },
+    async restoreArchiveFrom(source, digest) {
+      assert.equal(digest, "a".repeat(64));
       restores++;
       assert.equal(source, file);
       return { restored: true, words: 1 };
@@ -86,6 +90,11 @@ test("文件备份只能使用 Main 命名动作和隔离资料路径，恢复�
   assert.equal(exports, 1);
   assert.equal((await desktop.action({ action: "restoreArchive" })).cancelled, true);
   assert.equal(restores, 0);
+  const coreDir = path.join(root, "core");
+  fs.mkdirSync(coreDir);
+  env.LEXIMEET_TEST_BACKUP_EXPORT = path.join(coreDir, "leximeet.sqlite");
+  await assert.rejects(() => desktop.action({ action: "exportArchive" }), /核心资料目录之外/);
+  assert.equal(exports, 1);
   env.LEXIMEET_TEST_BACKUP_CONFIRM = "1";
   assert.equal((await desktop.action({ action: "restoreArchive" })).words, 1);
   assert.equal(restores, 1);
@@ -115,7 +124,11 @@ test("正式资料的恢复确认默认取消，明确选择替换后才请求 C
       },
     },
     core: {
-      async restoreArchiveFrom(source) {
+      async previewArchive() {
+        return { words: 1, encounters: 2, practiceFacts: 3, sha256: "a".repeat(64) };
+      },
+      async restoreArchiveFrom(source, digest) {
+        assert.equal(digest, "a".repeat(64));
         assert.equal(source, file);
         restores++;
         return { restored: true };
@@ -126,6 +139,7 @@ test("正式资料的恢复确认默认取消，明确选择替换后才请求 C
   assert.equal(restores, 0);
   assert.equal(confirmation.defaultId, 0);
   assert.equal(confirmation.cancelId, 0);
+  assert.match(confirmation.detail, /1 个词条 · 2 条语境 · 3 条练习记录/);
   assert.match(confirmation.detail, /设备隐私授权会关闭/);
   response = 1;
   assert.equal((await service.restore()).restored, true);

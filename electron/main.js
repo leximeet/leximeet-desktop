@@ -233,8 +233,6 @@ const desktop = new DesktopController({
   updater,
   capture,
   archive,
-  // 文件备份界面尚未开放；保留底层能力，供正式入口后续接入。
-  fileBackupsEnabled: false,
   homeDir: app.getPath("home"),
   executablePath: process.execPath,
   createTray: () => {
@@ -426,9 +424,14 @@ desktop.action = async (payload) => {
   const result = await originalDesktopAction(payload);
   if (payload?.action === "restoreArchive" && !result?.cancelled) {
     // Core 已原子替换资料；系统许可与本机监控也必须立即收敛到恢复后的关闭状态。
-    const current = await core.request("/api/settings");
-    desktop.apply(current.settings);
     monitor.setEnabled(false);
+    capture.apply({});
+    try {
+      const current = await core.request("/api/settings");
+      desktop.apply(current.settings, { changedKeys: ["launchAtLogin"] });
+    } catch {
+      result.message += " 系统设置未能全部刷新，请重启词遇并检查开机自启。";
+    }
   }
   if (payload?.action === "exportArchive" && !result?.cancelled)
     await core.request("/api/desktop/guide-native", "POST", {

@@ -21,7 +21,11 @@ function assertInstaller(filename, platform = process.platform, env = process.en
 }
 
 function createInstallation() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "leximeet-install-"));
+  // Windows 用户安装在 Programs 下。临时资料单独存放，程序保留正常安装位置的访问条件。
+  const parent =
+    process.platform === "win32" ? path.join(process.env.LOCALAPPDATA, "Programs") : os.tmpdir();
+  fs.mkdirSync(parent, { recursive: true });
+  const root = fs.mkdtempSync(path.join(parent, "leximeet-install-"));
   const target = path.join(root, "LexiMeet Test Application");
   const events = [];
   let mounted;

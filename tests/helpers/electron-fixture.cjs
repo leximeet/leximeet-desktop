@@ -9,6 +9,8 @@ const { createBusinessClock } = require("./business-clock.cjs");
 const { signalTree, treeAlive } = require("../../electron/services/platform/process-tree.cjs");
 const { coreStartTimeoutMs } = require("../../electron/services/java-runtime.cjs");
 
+const { appLaunchArgs, prepareIsolatedHome } = require("../../scripts/install-smoke.cjs");
+
 const root = path.resolve(__dirname, "../..");
 
 // 有界等待不占用事件循环；定时器会在任务提前完成时清理。
@@ -124,6 +126,13 @@ function createDesktopFactory(testInfo) {
       browserSandbox,
       extraEnv,
     });
+    if (process.platform === "win32") {
+      env.HOME = profileDir;
+      env.USERPROFILE = profileDir;
+      env.APPDATA = path.join(profileDir, "AppData", "Roaming");
+      env.LOCALAPPDATA = path.join(profileDir, "AppData", "Local");
+      prepareIsolatedHome(profileDir, env);
+    }
     // 正式包必须使用随包 Java。故意设置不存在的主机覆盖值，防止开发机恰好装 JDK 掩盖漏包。
     if (poisonHostJava) {
       env.JAVA_HOME = path.join(ownedRoot, "missing-host-java");
@@ -138,6 +147,24 @@ function createDesktopFactory(testInfo) {
       Number(extraEnv.LEXIMEET_TEST_SEED_INDEX) > 0
         ? Math.max(120000, coreStartTimeoutMs() + 15000)
         : Math.max(60000, coreStartTimeoutMs() + 15000);
+    // 只探测本例固定文件是否出现，不读取库、描述符内容、系统进程表或凭据。
+    const milestones = {};
+    const started = Date.now();
+    const sample = () => {
+      for (const [name, file] of Object.entries({
+        profile: "profile.json",
+        database: "core/leximeet.sqlite",
+        mcpDescriptor: "mcp/mcp-uds.json",
+        lmcpDescriptor: "native-messaging/lmcp-uds.json",
+      })) {
+        if (!(name in milestones) && fs.existsSync(path.join(profileDir, file)))
+          milestones[name] = Date.now() - started;
+      }
+    };
+    const watchStartup =
+      process.platform === "win32" &&
+      ["upgrade", "install-upgrade"].includes(process.env.LEXIMEET_TEST_SUITE);
+    const timer = watchStartup ? setInterval(sample, 1000) : null;
     let app;
     let child;
     let session;
@@ -145,9 +172,11 @@ function createDesktopFactory(testInfo) {
     try {
       // 外部只读监测先就绪，再启动应用；launch() 返回前的系统激活也会保留。
       focusMonitor = await startFocusMonitor({ root });
+      const args = executablePath ? [] : [root];
+      if (!executablePath || process.platform !== "win32") args.push("--env=prod");
       app = await _electron.launch({
         ...(executablePath ? { executablePath } : {}),
-        args: executablePath ? ["--env=prod"] : [root, "--env=prod"],
+        args: appLaunchArgs(args),
         cwd: root,
         env,
         timeout: launchTimeout,
@@ -340,6 +369,21 @@ function createDesktopFactory(testInfo) {
         await attachText(`${label}-startup.log`, output.join(""));
       }
       throw error;
+    } finally {
+      if (timer) {
+        clearInterval(timer);
+        sample();
+        console.log(
+          "[Windows startup]",
+          JSON.stringify({
+            label,
+            elapsedMs: Date.now() - started,
+            appHandle: Boolean(app),
+            mainPage: Boolean(session?.page),
+            firstObservedMs: milestones,
+          }),
+        );
+      }
     }
     async function close(target) {
       if (target.closed) return;
