@@ -172,9 +172,11 @@ function createDesktopFactory(testInfo) {
     try {
       // 外部只读监测先就绪，再启动应用；launch() 返回前的系统激活也会保留。
       focusMonitor = await startFocusMonitor({ root });
+      const args = executablePath ? [] : [root];
+      if (!executablePath || process.platform !== "win32") args.push("--env=prod");
       app = await _electron.launch({
         ...(executablePath ? { executablePath } : {}),
-        args: appLaunchArgs(executablePath ? ["--env=prod"] : [root, "--env=prod"]),
+        args: appLaunchArgs(args),
         cwd: root,
         env,
         timeout: launchTimeout,

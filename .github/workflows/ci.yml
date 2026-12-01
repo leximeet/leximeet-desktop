@@ -269,8 +269,12 @@ jobs:
           retention-days: 14
 
   windows-package:
-    name: Windows package
-    runs-on: windows-2025
+    name: Windows package${{ matrix.os == 'windows-2022' && ' (2022 comparison)' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.verify_previous_release && '["windows-2025","windows-2022"]' || '["windows-2025"]') }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     defaults:
       run:
@@ -288,13 +292,17 @@ jobs:
         run: |
           mkdir -p test-results/package-materials
           node scripts/verify-package-materials.cjs > test-results/package-materials/results.json
+      - name: Confirm Windows Defender stays on for first launch
+        if: inputs.verify_previous_release
+        shell: pwsh
+        run: ./scripts/verify-defender.ps1
       - name: Verify upgrade from the previous public release
         if: inputs.verify_previous_release
         run: node scripts/verify-previous-release.cjs
       - name: Upload installer for Windows smoke
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: pkg-windows-2025-x64
+          name: pkg-${{ matrix.os }}-x64
           path: release/**/*.exe
           if-no-files-found: error
           retention-days: 3
@@ -302,7 +310,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: desktop-windows-package
+          name: desktop-${{ matrix.os }}-package
           path: |
             test-results/package-materials/
             test-results/upgrade/
@@ -355,17 +363,7 @@ jobs:
           NODE
       - name: Confirm Windows Defender stays on for first launch
         shell: pwsh
-        run: |
-          # 对齐真实用户：打开实时保护，不排除工作区或安装目录。
-          foreach ($i in 1..6) {
-            try { Set-MpPreference -DisableRealtimeMonitoring $false } catch { Write-Warning $_ }
-            try { Set-MpPreference -DisableIOAVProtection $false } catch { Write-Warning $_ }
-            $status = Get-MpComputerStatus
-            Write-Host "attempt=$i RealTimeProtectionEnabled=$($status.RealTimeProtectionEnabled) AntivirusEnabled=$($status.AntivirusEnabled)"
-            if ($status.RealTimeProtectionEnabled) { exit 0 }
-            Start-Sleep -Seconds 2
-          }
-          throw "install-smoke 须在 Defender 实时保护开启时验证安装后启动，不能排除扫描"
+        run: ./scripts/verify-defender.ps1
       - name: L2 install, start, Core/MCP, uninstall
         run: node scripts/install-smoke.cjs
 

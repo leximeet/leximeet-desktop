@@ -888,7 +888,10 @@ test("停止后本轮子进程确实退出", async (t) => {
   parent.stdout.on("data", (bytes) => {
     output += bytes;
   });
+  let verifiedStopped = false;
   t.after(() => {
+    // 已确认父子均退出后，旧 PID 不再属于本例。
+    if (verifiedStopped) return;
     try {
       signalTree(parent.pid, "SIGKILL");
     } catch (error) {
@@ -909,6 +912,7 @@ test("停止后本轮子进程确实退出", async (t) => {
   assert.equal(owned.groupAlive(parent), false);
   assert.equal(pidAlive(parent.pid), false);
   assert.equal(pidAlive(childPid), false);
+  verifiedStopped = true;
 });
 
 test("真实构建父进程已退出时仍清理其独占进程组，不遗留子工具", async (t) => {
