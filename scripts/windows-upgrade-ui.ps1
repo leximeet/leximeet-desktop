@@ -82,8 +82,17 @@ function Invoke-Button([string]$name, [int]$seconds = 40) {
 function Set-Text([string]$name, [string]$value) {
     $edit = Wait-Control $name $types::Edit
     $field = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    $edit.SetFocus()
     $field.SetValue($value)
-    if ($field.Current.Value -ne $value) { throw "输入控件未显示合成文本：$name" }
+    # Chromium 先接收 UIA 请求，再异步更新可访问性树。用同一输入值等待回读。
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $edit = Wait-Control $name $types::Edit 5
+        $current = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+        if ($current -ceq $value) { return }
+        Start-Sleep -Milliseconds 200
+    } while ($clock.Elapsed.TotalSeconds -lt 12)
+    throw "输入控件未显示合成文本：$name（预期 $($value.Length) 字符，读回 $($current.Length) 字符）"
 }
 function Read-Encounter([string]$word, [string]$context) {
     # 搜索框驱动真实查询。语境组件按选词高亮拆分文本节点，按去除高亮后的末段核对页面结果。
