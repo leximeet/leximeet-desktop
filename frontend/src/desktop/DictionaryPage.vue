@@ -7,6 +7,7 @@ const emit = defineEmits(["preview", "refresh", "plan"]);
 const category = ref("exam"),
   search = ref(""),
   resource = ref(null),
+  fullDownloadBytes = ref(null),
   resourceError = ref("");
 const catalogTitle = (title) => (title || "").replace(/\s*标签/g, "");
 const catalogs = computed(() =>
@@ -36,8 +37,22 @@ async function status() {
     if (ticket === generation) schedule();
   }
 }
+async function estimateFull() {
+  fullDownloadBytes.value = null;
+  if ((resource.value?.active?.edition ?? props.state.dictionary.edition) === "full-text") return;
+  const ticket = ++estimateGeneration;
+  try {
+    const bytes = await api.dictionaryAction({ action: "estimateFull" });
+    if (!disposed && ticket === estimateGeneration && Number.isSafeInteger(bytes) && bytes >= 0)
+      fullDownloadBytes.value = bytes;
+  } catch {
+    // 清单缺失或资源无法校验时仍可尝试安装，不显示估算。
+  }
+}
 async function resourceAction(action, edition) {
   const ticket = ++generation;
+  ++estimateGeneration;
+  fullDownloadBytes.value = null;
   clearTimeout(timer);
   resourceError.value = "";
   try {
@@ -52,9 +67,14 @@ async function resourceAction(action, edition) {
   } catch (failure) {
     if (!disposed && ticket === generation) resourceError.value = failure.message;
   } finally {
-    if (ticket === generation) schedule();
+    if (!disposed && ticket === generation) {
+      schedule();
+      void estimateFull();
+    }
   }
 }
+let estimateGeneration = 0;
+void estimateFull();
 status();
 onBeforeUnmount(() => {
   disposed = true;
@@ -86,7 +106,9 @@ onBeforeUnmount(() => {
           v-if="state.dictionary.edition !== 'full-text'"
           @click="resourceAction('install', 'full-text')"
         >
-          增量升级 Full · 45.31 MB</button
+          增量升级 Full<span v-if="fullDownloadBytes !== null">
+            · 预计下载 {{ (fullDownloadBytes / 1e6).toFixed(2) }} MB</span
+          ></button
         ><button
           class="button"
           :disabled="resource?.busy"
