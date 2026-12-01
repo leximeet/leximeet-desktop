@@ -135,10 +135,10 @@ function createBridge({
       protocolVersion: "1",
       framework: "Electron Egg 5.0.1",
       versions,
-      dictionary: "leximeet-dictionary 0.0.3",
+      dictionary: "leximeet-dictionary 0.0.5",
       cloud: false,
       plugins: false,
-      connectorProtocolVersion: "lmcp/1.0.0",
+      connectorProtocolVersion: "lmcp/1.1.0",
       app: {
         name: "LexiMeet",
         platform: process.platform,

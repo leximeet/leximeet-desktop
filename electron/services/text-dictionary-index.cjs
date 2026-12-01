@@ -23,8 +23,8 @@ async function* jsonLines(stream) {
   if (pending.trim()) yield pending;
 }
 
-const MANIFEST_SHA = "8c9392ddf92c3bf3b0f471075b55c5042826a08129c4aa1efbbe9cd922926317";
-const RELEASE_URL = "https://github.com/leximeet/leximeet-dictionary/releases/download/v0.0.3/";
+const MANIFEST_SHA = "c69eb80f44e8d8b00710cce3ac4de26d3eaf79cd2a2f6c92d63d06cc53402505";
+const RELEASE_URL = "https://github.com/leximeet/leximeet-dictionary/releases/download/v0.0.5/";
 // 公共资源索引独立于私人数据库；版本变化只使可重建的词典缓存失效。
 const INDEX_VERSION = 3;
 // 词性来自真实义项；派生列仅用于分页筛选，不改动发布词条或公共身份。
@@ -65,7 +65,7 @@ async function hashFile(file) {
 }
 function manifest(directory) {
   const bytes = fs.readFileSync(path.join(directory, "release.json"));
-  if (digest(bytes) !== MANIFEST_SHA) throw new Error("0.0.3 发布清单校验失败");
+  if (digest(bytes) !== MANIFEST_SHA) throw new Error("0.0.5 发布清单校验失败");
   const release = JSON.parse(bytes);
   if (
     release.schema_version !== "leximeet.release.v3" ||

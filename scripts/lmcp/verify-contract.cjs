@@ -4,15 +4,15 @@ const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { canonical } = require("../../electron/services/lmcp/host-operations.cjs");
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
-const EXPECTED_VERSION = "1.0.0";
-const EXPECTED_DIGEST = "61a44cc2f7f73fef81b007c844e1f2fa4deb955bf21a69236ee7b4f713808c49";
+const EXPECTED_VERSION = "1.1.0";
+const EXPECTED_DIGEST = "6c554c9975b1413dfc0a68f8abfac7ae57b745bd7071d639dd9d332eec5f8006";
 // 运行和构建只消费随仓固定物料；不读取并行开发中的相邻协议仓。
 function verifyContract(directory = path.resolve(__dirname, "../../resources/lmcp")) {
   const read = (name) => JSON.parse(fs.readFileSync(path.join(directory, name), "utf8"));
   const contract = read("contract.json"),
     manifest = read("contract-manifest.json");
   if (contract.packageVersion !== EXPECTED_VERSION || contract.contractDigest !== EXPECTED_DIGEST)
-    throw new Error("LMCP 身份不是本应用固定的 1.0.0 快照");
+    throw new Error("LMCP 身份不是本应用固定的 1.1.0 快照");
   if (
     manifest.contractVersion !== contract.packageVersion ||
     manifest.algorithm !== "sha256-jcs-manifest/1" ||

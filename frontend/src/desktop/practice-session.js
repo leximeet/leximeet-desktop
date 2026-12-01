@@ -487,6 +487,8 @@ export function createPracticeSession({
           s.hintReadPending = false;
           // 提交结果与输入绑定，不能使用等待期间被其他控件改写的输入。
           s.answered = saved.correct;
+          if (saved.explanation && s.question)
+            s.question = { ...s.question, explanation: saved.explanation };
           if (s.answered) s.repeatDone++;
           if (s.answered && s.repeatDone < Math.max(1, Math.min(10, Number(s.repeat) || 1))) {
             s.input = "";

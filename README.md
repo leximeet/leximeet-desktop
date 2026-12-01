@@ -8,7 +8,7 @@
     <a href="docs/插件连接.md">连接插件</a> ·
     <a href="CONTRIBUTING.md">参与贡献</a>
   </p>
-  <p><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0-only" /> <img src="https://img.shields.io/badge/version-1.1.0-teal" alt="1.1.0" /></p>
+  <p><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0-only" /> <img src="https://img.shields.io/badge/version-1.2.0-teal" alt="1.2.0" /></p>
 </div>
 
 词遇是本地优先的单词学习工作区。你可以保存阅读时遇见的真实语境，整理自己的词库，用六种练习积累熟悉度。连接浏览器插件后，网页查词和采集会使用桌面资料。
@@ -28,6 +28,8 @@
 
 源码与协作：[GitHub](https://github.com/leximeet/leximeet-desktop) · [Gitee](https://gitee.com/leximeet/leximeet-desktop)。两个平台平级；下载时请核对对应版本的发行说明与校验文件。
 
+**1.2.0 源码更新。** 桌面词卡支持近似读音和词条自测，练习中心及系统提醒可使用词库真题。 [使用与设计说明](docs/词条读音与题库.md)
+
 ## 快速体验
 
 从 [GitHub](https://github.com/leximeet/leximeet-desktop) 或 [Gitee](https://gitee.com/leximeet/leximeet-desktop) 检出代码均需 Core 子模块。子模块使用同平台、同组织下的相对地址。在仓库根目录执行：
@@ -37,7 +39,7 @@ git submodule update --init core-java
 bash scripts/test-desktop.sh
 ```
 
-脚本会选择或准备 Node.js 24+、JDK 21、Maven 3.9，校验固定依赖与 Dictionary 0.0.3，然后启动隔离应用。默认每次创建空白 UUID 空间，不使用日常资料。首次准备需要网络，下载工具不会修改系统 Java。新装后可先选择进入或跳过教学。
+脚本会选择或准备 Node.js 24+、JDK 21、Maven 3.9，校验固定依赖与 Dictionary 0.0.5，然后启动隔离应用。默认每次创建空白 UUID 空间，不使用日常资料。首次准备需要网络，下载工具不会修改系统 Java。新装后可先选择进入或跳过教学。
 
 ```bash
 bash scripts/test-desktop.sh --check       # 只读环境检查

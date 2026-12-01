@@ -96,7 +96,7 @@ test("公共查词只使用现行词典服务，构造桥不读取旧 ECDICT 或
       },
     },
   });
-  assert.equal(bridge.runtime().dictionary, "leximeet-dictionary 0.0.3");
+  assert.equal(bridge.runtime().dictionary, "leximeet-dictionary 0.0.5");
   assert.deepEqual(await bridge.dictionaryAction({ action: "lookup", word: "hello" }), {
     lemma: "hello",
   });

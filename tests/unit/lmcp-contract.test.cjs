@@ -12,10 +12,10 @@ function copy(t) {
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 }
-test("1.0.0 固定身份和全部规范物料一致", () => {
+test("1.1.0 固定身份和全部规范物料一致", () => {
   assert.deepEqual(verifyContract(source), {
-    version: "1.0.0",
-    digest: "61a44cc2f7f73fef81b007c844e1f2fa4deb955bf21a69236ee7b4f713808c49",
+    version: "1.1.0",
+    digest: "6c554c9975b1413dfc0a68f8abfac7ae57b745bd7071d639dd9d332eec5f8006",
     files: 17,
   });
 });
@@ -30,7 +30,7 @@ test("规范正文篡改、缺失或契约自改摘要都不能作为固定候�
   const contract = JSON.parse(fs.readFileSync(path.join(directory, "contract.json")));
   contract.contractDigest = "0".repeat(64);
   fs.writeFileSync(path.join(directory, "contract.json"), JSON.stringify(contract));
-  assert.throws(() => verifyContract(directory), /固定的 1\.0\.0 快照/);
+  assert.throws(() => verifyContract(directory), /固定的 1\.1\.0 快照/);
 });
 test("引用目录外的同内容物料也拒绝，不能借符号链接动态消费相邻仓库", (t) => {
   const directory = copy(t);

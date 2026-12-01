@@ -31,6 +31,6 @@ test("固定发布清单与 Core/Full 增量资产预算一致", () => {
     full
       .filter((name) => !core.includes(name))
       .reduce((sum, name) => sum + release.assets[name].bytes, 0),
-    45305983,
+    79138696,
   );
 });

@@ -489,6 +489,11 @@ onBeforeUnmount(() => {
         {{ cloze || "这个词暂无例句，可换一种方式练习。" }}
       </p>
       <p v-else class="practice-question">{{ hiddenMeaning(word) }}</p>
+      <p
+        v-if="mode === 'meaning-choice' && question?.prompt && question.prompt !== word.word"
+        class="practice-instruction"
+        >{{ question.prompt }}</p
+      >
       <div v-if="mode === 'meaning-choice'" class="meaning-choices" aria-label="释义选项">
         <button
           v-for="(option, index) in choices"
@@ -533,6 +538,9 @@ onBeforeUnmount(() => {
           确认答案
         </button>
       </form>
+      <p v-if="answered !== null && question?.explanation" class="practice-instruction">{{
+        question.explanation
+      }}</p>
       <p class="practice-feedback" aria-live="polite">
         {{
           submitting

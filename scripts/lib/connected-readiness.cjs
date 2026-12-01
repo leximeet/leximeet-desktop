@@ -3,8 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash, createPublicKey } = require("node:crypto");
 
-const CONTRACT_VERSION = "1.0.0";
-const CONTRACT_DIGEST = "61a44cc2f7f73fef81b007c844e1f2fa4deb955bf21a69236ee7b4f713808c49";
+const CONTRACT_VERSION = "1.1.0";
+const CONTRACT_DIGEST = "6c554c9975b1413dfc0a68f8abfac7ae57b745bd7071d639dd9d332eec5f8006";
 const NATIVE_HOST = "org.leximeet.browser";
 const REQUIRED_PERMISSIONS = Object.freeze([
   "activeTab",
@@ -126,7 +126,7 @@ function checkReadiness(extensionDir = DEFAULT_EXTENSION) {
     declaration.contractVersion !== CONTRACT_VERSION ||
     declaration.contractDigest !== CONTRACT_DIGEST
   )
-    throw new Error("Browser 构建的 1.0.0 契约版本或摘要不一致");
+    throw new Error("Browser 构建的 1.1.0 契约版本或摘要不一致");
   if (declaration.apiVersion !== "1.0.0" || declaration.nativeHost !== NATIVE_HOST)
     throw new Error("Browser API 版本或 Native Host 名称不是当前约定");
   if (!/^[a-f0-9]{40}$/.test(declaration.sourceCommit || ""))

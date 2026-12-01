@@ -63,7 +63,7 @@ class StudyNotifications {
       silent: true,
     };
     if (q.mode === "meaning-choice") {
-      result.body = q.word;
+      result.body = q.prompt || q.word;
       result.actions = q.options.map((option) => ({
         type: "button",
         text: option.text,

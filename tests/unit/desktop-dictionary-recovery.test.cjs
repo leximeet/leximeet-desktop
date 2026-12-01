@@ -28,7 +28,7 @@ async function fixture(
     path.join(bundledPath, "core-text.sqlite.json"),
     JSON.stringify({
       edition: "core-text",
-      version: "0.0.3",
+      version: "0.0.5",
       manifestSha: MANIFEST_SHA,
       indexVersion: INDEX_VERSION,
       entryCount: 117902,
@@ -120,4 +120,30 @@ test("损坏下载分片不会激活或写入成功缓存，旧 Core 可继续�
   assert.equal(service.status().busy, false);
   assert.equal(fs.readFileSync(service.pointer, "utf8"), prior);
   assert.equal(fs.existsSync(path.join(service.directory, "assets/DATA-LICENSE.md")), false);
+});
+
+test("升级保留上一份公共词包，可明确回退并在重启后继续使用", async (t) => {
+  const { service } = await fixture(t);
+  await service.ensure();
+  const old = {
+    ...service.active,
+    version: "0.0.4",
+    edition: "full-text",
+    manifestSha: "a".repeat(64),
+    fileName: "previous.sqlite",
+  };
+  fs.copyFileSync(
+    path.join(service.directory, service.active.fileName),
+    path.join(service.directory, old.fileName),
+  );
+  fs.writeFileSync(service.pointer, JSON.stringify({ active: old }));
+  service.active = null;
+  await service.ensure();
+  assert.equal(service.status().previous.version, "0.0.4");
+  assert.equal(service.status().active.version, "0.0.5");
+  await service.action({ action: "rollback" });
+  service.active = null;
+  await service.ensure();
+  assert.equal(service.status().active.edition, "full-text");
+  assert.equal(service.status().previous.version, "0.0.5");
 });

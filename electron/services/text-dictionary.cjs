@@ -39,8 +39,15 @@ class TextDictionaryService {
       try {
         const saved = JSON.parse(fs.readFileSync(this.pointer));
         this.previous = saved.previous || null;
-        await this.mount(saved.active);
-        return;
+        // 首次运行新发行版时升级公共索引；同一发行版内尊重用户明确选择的回退。
+        if (
+          saved.active?.manifestSha === MANIFEST_SHA ||
+          saved.bundledManifestSha === MANIFEST_SHA
+        ) {
+          await this.mount(saved.active);
+          return;
+        }
+        if (saved.active?.indexVersion === INDEX_VERSION) this.previous = saved.active;
       } catch {
         // 损坏索引不删除个人资料，回退到随包 Core。
         this.previous = null;
@@ -86,9 +93,17 @@ class TextDictionaryService {
     try {
       await this.mount(info);
       const pending = `${this.pointer}.tmp`;
-      fs.writeFileSync(pending, JSON.stringify({ active: info, previous: old || this.previous }), {
-        mode: 0o600,
-      });
+      fs.writeFileSync(
+        pending,
+        JSON.stringify({
+          bundledManifestSha: MANIFEST_SHA,
+          active: info,
+          previous: old || this.previous,
+        }),
+        {
+          mode: 0o600,
+        },
+      );
       fs.renameSync(pending, this.pointer);
       this.previous = old || this.previous;
     } catch (error) {

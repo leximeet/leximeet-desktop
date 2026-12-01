@@ -146,7 +146,7 @@ test("真实旧版本构建门禁失败，不读取运行能力、不启动、�
   assert.deepEqual(snapshot(f.directory), before);
 });
 
-test("rc.5 旧摘要不能作为当前 1.0.0 一键邀请的候选，不启动或改写构建", async (t) => {
+test("rc.5 旧摘要不能作为当前 1.1.0 一键邀请的候选，不启动或改写构建", async (t) => {
   const f = fixture(t);
   f.declaration.contractVersion = "1.0.0-rc.5";
   f.declaration.contractDigest = "2d9e976d2b17741ee75a7e207aea3e1f1887b03f7ab23153e98815276f4a6a3a";
@@ -159,7 +159,7 @@ test("rc.5 旧摘要不能作为当前 1.0.0 一键邀请的候选，不启动�
         started = true;
       },
     }),
-    /1\.0\.0 契约版本或摘要不一致/,
+    /1\.1\.0 契约版本或摘要不一致/,
   );
   assert.equal(started, false);
   assert.deepEqual(snapshot(f.directory), before);

@@ -161,3 +161,35 @@ test("词卡按需展开真实遇见，记录模块自定义排序实际生效",
   ).toEqual(["note", "collections"]);
   expect(desktop.pageErrors).toEqual([]);
 });
+
+test("词典 0.0.5 真实词卡与计分练习展示同一离线题库", async ({ desktopFactory }, info) => {
+  const { page } = await start(desktopFactory);
+  await page.evaluate(() =>
+    window.leximeet.desktopCommand({
+      action: "capture",
+      word: "cancel",
+      context: "Please cancel the order.",
+    }),
+  );
+  await page.reload();
+  await nav(page, "我的词库");
+  await page.getByRole("row").filter({ hasText: "cancel" }).click();
+  const hint = page.locator('[aria-label="汉字近似读音"]');
+  await expect(hint).toContainText("坎·瑟尔");
+  await expect(hint.locator("strong")).toHaveText("坎");
+  const quiz = page.locator("details.dictionary-quiz");
+  await quiz.locator("summary").click();
+  await expect(quiz.getByRole("status")).toHaveCount(0);
+  await quiz.getByRole("button", { name: "C · 取消；使作废" }).click();
+  await expect(quiz.getByRole("status")).toContainText("答对了");
+  await page.screenshot({ path: info.outputPath("desktop-bank-light.png") });
+  await quiz.getByRole("button", { name: "下一题" }).click();
+  await expect(quiz).toContainText("语境填空");
+  await nav(page, "练习中心");
+  const scope = page.getByLabel("练习范围", { exact: true });
+  await scope.selectOption({ label: "我的词库" });
+  await page.getByRole("tab", { name: "看词选义", exact: true }).click();
+  await expect(page.getByText("「cancel」的哪一项释义正确？", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /取消；使作废/ }).click();
+  await expect(page.getByText(/在本词条中，cancel 表示/)).toBeVisible();
+});

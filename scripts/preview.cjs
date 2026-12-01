@@ -46,7 +46,7 @@ async function preview({
   const baseRuntime = bridge.runtime;
   bridge.runtime = () => ({
     ...baseRuntime(),
-    dictionary: "leximeet-dictionary 0.0.3",
+    dictionary: "leximeet-dictionary 0.0.5",
     dictionaryPack: textDictionary.status(),
     plugins: false,
     connectorProtocolVersion: null,

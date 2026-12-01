@@ -58,11 +58,13 @@ async function download(url, destination, { attempts = 3 } = {}) {
 async function prepareSource(edition = "core-text") {
   const local =
     process.env.LEXIMEET_DICTIONARY_SOURCE ||
-    path.resolve(root, "../leximeet-dictionary/dist/v0.0.3");
+    path.resolve(root, "../leximeet-dictionary/dist/v0.0.5");
   const bundled = path.join(root, "resources/dictionary");
   const sources = [local, bundled];
   for (const candidate of sources) {
     if (!fs.existsSync(path.join(candidate, "release.json"))) continue;
+    // 上一版随包资源可与其他候选并存，只复用本版清单。
+    if (digest(fs.readFileSync(path.join(candidate, "release.json"))) !== MANIFEST_SHA) continue;
     const release = manifest(candidate);
     let complete = true;
     for (const name of assetsFor(release, edition)) {
@@ -79,7 +81,7 @@ async function prepareSource(edition = "core-text") {
     }
     if (complete) return candidate;
   }
-  const source = path.join(root, ".runtime/dictionary-source/v0.0.3");
+  const source = path.join(root, ".runtime/dictionary-source/v0.0.5");
   fs.mkdirSync(source, { recursive: true });
   const releaseFile = path.join(source, "release.json");
   if (!fs.existsSync(releaseFile) || digest(fs.readFileSync(releaseFile)) !== MANIFEST_SHA) {
@@ -127,6 +129,19 @@ async function prepare({ edition = "core-text" } = {}) {
   const source = await prepareSource(edition);
   const index = path.join(destination, `${edition}.sqlite`),
     infoFile = `${index}.json`;
+  // 即使索引可复用，也要补齐中断构建遗失的清单、来源锁和离线资源。
+  const release = manifest(source);
+  for (const name of ["release.json", ...assetsFor(release, "core-text")]) {
+    const from = path.join(source, name),
+      to = path.join(destination, name);
+    if (
+      path.resolve(from) !== path.resolve(to) &&
+      (!fs.existsSync(to) ||
+        (await hashFile(to)) !== (release.assets[name]?.sha256 ?? MANIFEST_SHA))
+    ) {
+      fs.copyFileSync(from, to);
+    }
+  }
   if (fs.existsSync(infoFile) && fs.existsSync(index)) {
     const existing = JSON.parse(fs.readFileSync(infoFile));
     if (
@@ -151,11 +166,6 @@ async function prepare({ edition = "core-text" } = {}) {
     },
   });
   fs.writeFileSync(infoFile, JSON.stringify(info, null, 2) + "\n");
-  const release = manifest(source);
-  fs.copyFileSync(path.join(source, "release.json"), path.join(destination, "release.json"));
-  // 压缩 Core 与许可证随包，用于离线重建、增量升级的 SHA 复用和来源说明。
-  for (const name of assetsFor(release, "core-text"))
-    fs.copyFileSync(path.join(source, name), path.join(destination, name));
   console.log(`词典已准备：${info.entryCount} 词，索引 ${(info.indexBytes / 1e6).toFixed(1)} MB`);
   return info;
 }

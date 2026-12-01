@@ -400,11 +400,11 @@ bridge.audioSettings = (data) => pronunciation.settings(data);
 const baseRuntime = bridge.runtime;
 bridge.runtime = () => ({
   ...baseRuntime(),
-  dictionary: "leximeet-dictionary 0.0.3",
+  dictionary: "leximeet-dictionary 0.0.5",
   captureNotice: { mode: inbox.mode, error: inbox.error },
   pluginCaptureNotifications: pluginCaptureNotifications.snapshot(),
   plugins: connector.status().running && baseRuntime().coreConnected,
-  connectorProtocolVersion: "lmcp/1.0.0",
+  connectorProtocolVersion: "lmcp/1.1.0",
   connector: {
     running: connector.status().running,
     error: connector.status().lastError,

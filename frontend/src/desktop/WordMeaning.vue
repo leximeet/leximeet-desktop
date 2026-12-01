@@ -71,7 +71,7 @@ watch(
     <details class="source-details">
       <summary>来源与数据</summary>
       <p v-if="entry">
-        leximeet-dictionary 0.0.3 · {{ entry.origin }} ·
+        leximeet-dictionary · {{ entry.origin }} ·
         {{ entry.audit_status }}
       </p>
       <p class="muted break-word">

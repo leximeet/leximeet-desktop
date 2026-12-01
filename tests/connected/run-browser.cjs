@@ -101,7 +101,11 @@ async function main() {
     {
       cwd: browserRoot,
       detached: true,
-      env: { ...process.env, LEXIMEET_TEST_OUTPUT: outputDir },
+      env: {
+        ...process.env,
+        LEXIMEET_TEST_OUTPUT: outputDir,
+        LEXIMEET_TEST_DESKTOP_ROOT: desktopRoot,
+      },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );

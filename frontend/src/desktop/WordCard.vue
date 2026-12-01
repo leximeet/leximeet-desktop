@@ -1,4 +1,6 @@
 <script setup>
+import PronunciationHint from "./PronunciationHint.vue";
+import DictionaryQuiz from "./DictionaryQuiz.vue";
 import { ref, computed, watch } from "vue";
 import Icon from "../components/Icon.vue";
 import ContextText from "./ContextText.vue";
@@ -97,6 +99,7 @@ function edit() {
       <p>
         {{ phonetics.join(" · ") || entry?.ecdict?.legacy_phonetic || word.phonetic }}
       </p>
+      <PronunciationHint :hint="entry?.learning?.pronunciation_hint_zh" />
       <div class="row" data-guide="word-audio">
         <button class="text-button" @click="emit('speak', word.word, 'us')">
           <Icon name="volume" />美式</button
@@ -118,6 +121,11 @@ function edit() {
     <div v-if="has('collections') && word.books?.length" class="word-classifications">
       {{ word.books.map((item) => item.name).join(" · ") }}
     </div>
+    <DictionaryQuiz
+      v-if="entry"
+      :entry-id="entry.entry_id"
+      :questions="entry.learning?.practice?.questions"
+    />
     <div class="reader-tabs" role="tablist" aria-label="词条阅读内容">
       <button
         v-for="item in tabs"
