@@ -46,6 +46,14 @@ class PortableBackupService {
             })
           ).filePath;
     if (!chosen) return { ok: true, action: "exportArchive", cancelled: true };
+    // 禁止把导出目标设为正在使用的数据库、日志或词典缓存。
+    const coreDir = this.profile.coreDir || path.join(this.profile.root, "core");
+    const parent = fs.realpathSync(path.dirname(chosen));
+    if (fs.existsSync(coreDir)) {
+      const relative = path.relative(fs.realpathSync(coreDir), parent);
+      if (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+        throw new Error("请在核心资料目录之外保存备份");
+    }
     const result = await this.core.exportArchiveTo(chosen);
     return {
       ok: true,
@@ -67,16 +75,20 @@ class PortableBackupService {
             })
           ).filePaths?.[0];
     if (!chosen) return { ok: true, action: "restoreArchive", cancelled: true };
+    const preview = await this.core.previewArchive(chosen);
     const confirmed =
       this.profile.name === "test"
         ? this.env.LEXIMEET_TEST_BACKUP_CONFIRM === "1"
         : (
             await this.dialog.showMessageBox({
               type: "warning",
-              title: "替换当前本机词库",
+              title: "恢复预览",
               message: "用所选备份替换当前词库、语境与学习记录？",
-              detail:
-                "恢复成功后，当前个人资料将由备份内容替换，设备隐私授权会关闭。请先保存当前资料的备份。",
+              detail: [
+                path.basename(chosen),
+                `${preview.words} 个词条 · ${preview.encounters} 条语境 · ${preview.practiceFacts} 条练习记录`,
+                "确认后先在资料目录的 core 文件夹保留当前库，再整体替换。设备隐私授权会关闭，插件须重新配对。",
+              ].join("\n"),
               buttons: ["取消", "替换并恢复"],
               defaultId: 0,
               cancelId: 0,
@@ -84,12 +96,12 @@ class PortableBackupService {
             })
           ).response === 1;
     if (!confirmed) return { ok: true, action: "restoreArchive", cancelled: true };
-    const counts = await this.core.restoreArchiveFrom(chosen);
+    const counts = await this.core.restoreArchiveFrom(chosen, preview.sha256);
     return {
       ok: true,
       action: "restoreArchive",
       ...counts,
-      message: "备份已恢复。剪贴板、快捷键与联网授权已关闭。",
+      message: `备份已恢复。原资料副本位于资料目录的 core/${counts.retainedFile}。插件须重新配对。`,
     };
   }
 }

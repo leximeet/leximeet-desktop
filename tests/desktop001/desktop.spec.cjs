@@ -20,11 +20,11 @@ async function nav(desktop, name) {
     .getByRole("button", { name, exact: false })
     .click();
 }
-test("真实 Main/Core/UI：普通个人资料重启持久化，当前版本暂不开放导入导出", async ({
-  desktopFactory,
-}) => {
+test("真实 Main/Core/UI：设置中备份、取消、错误、恢复和重启持久化", async ({ desktopFactory }) => {
   const profileDir = desktopFactory.newProfile();
-  let desktop = await desktopFactory.start({ profileDir });
+  const file = path.join(profileDir, "selected.sqlite");
+  const extraEnv = { LEXIMEET_TEST_BACKUP_EXPORT: file, LEXIMEET_TEST_BACKUP_IMPORT: file };
+  let desktop = await desktopFactory.start({ profileDir, extraEnv });
   try {
     await ready(desktop);
     const page = desktop.page;
@@ -47,21 +47,37 @@ test("真实 Main/Core/UI：普通个人资料重启持久化，当前版本暂�
       .getByRole("navigation", { name: "设置分类" })
       .getByRole("button", { name: "本机数据", exact: true })
       .click();
-    await expect(page.getByRole("button", { name: /导出完整备份|从备份恢复/ })).toHaveCount(0);
-    await expect(
-      page.getByText("学习资料保存在本机，导入和导出将在后续版本开放。", {
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(
-      page.evaluate(() => window.leximeet.desktopAction({ action: "exportArchive" })),
-    ).rejects.toThrow("后续版本开放");
-    await expect(
-      page.evaluate(() => window.leximeet.desktopAction({ action: "restoreArchive" })),
-    ).rejects.toThrow("后续版本开放");
+    await page.getByRole("button", { name: "创建备份" }).click();
+    await expect(page.getByText(/完整备份已保存/)).toBeVisible();
+    await command(desktop, { action: "collect", word: "after-backup" });
+    const restoreButton = page.getByRole("button", { name: "从备份恢复" });
+    await restoreButton.click();
+    await expect(restoreButton).toBeEnabled();
+    expect((await state(desktop)).insights.manualWords).toBe(prior.insights.manualWords + 1);
+    const original = fs.readFileSync(file);
+    fs.writeFileSync(file, "invalid archive");
+    await restoreButton.click();
+    await expect(page.getByText(/文件不是 SQLite 备份/)).toBeVisible();
+    expect((await state(desktop)).insights.manualWords).toBe(prior.insights.manualWords + 1);
+    fs.writeFileSync(file, original);
+    await desktop.close();
+    desktop = await desktopFactory.start({
+      profileDir,
+      extraEnv: { ...extraEnv, LEXIMEET_TEST_BACKUP_CONFIRM: "1" },
+    });
+    await ready(desktop);
+    await desktop.page.locator('[data-guide="nav-settings"]').click();
+    await desktop.page
+      .getByRole("navigation", { name: "设置分类" })
+      .getByRole("button", { name: "本机数据" })
+      .click();
+    await desktop.page.getByRole("button", { name: "从备份恢复" }).click();
+    await expect(desktop.page.getByText(/备份已恢复。原资料副本/)).toBeVisible();
     expect(
-      (await page.evaluate(() => window.leximeet.runtime())).capabilities.fileBackups.status,
-    ).toBe("unsupported");
+      fs
+        .readdirSync(path.join(profileDir, "core"))
+        .filter((name) => name.startsWith("before-restore-")),
+    ).toHaveLength(1);
     await desktop.close();
     desktop = await desktopFactory.start({ profileDir });
     await ready(desktop);

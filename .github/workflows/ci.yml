@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      verify_previous_release:
+        description: "额外验证正式 1.1.0 安装包到当前工作分支的升级"
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       source_ref:
@@ -114,11 +119,14 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-ci
       - name: Build unsigned application directory
-        run: npm run package:dir
+        run: npm run ${{ inputs.verify_previous_release && 'package:dist' || 'package:dir' }}
       - name: Verify packaged licenses, contract and source bytes
         run: |
           mkdir -p test-results/package-materials
           node scripts/verify-package-materials.cjs > test-results/package-materials/results.json
+      - name: Verify upgrade from the previous public release
+        if: inputs.verify_previous_release
+        run: node scripts/verify-previous-release.cjs
       - name: Verify bundled Java and actual application
         run: npm run test:package:desktop
       - name: Upload package evidence
@@ -181,6 +189,12 @@ jobs:
         run: |
           mkdir -p test-results/package-materials
           node scripts/verify-package-materials.cjs > test-results/package-materials/results.json
+      - name: Prepare isolated Linux upgrade display
+        if: inputs.verify_previous_release
+        run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth
+      - name: Verify upgrade from the previous public release
+        if: inputs.verify_previous_release
+        run: xvfb-run -a node scripts/verify-previous-release.cjs
       - name: Upload installers for Linux smoke
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -267,6 +281,9 @@ jobs:
         run: |
           mkdir -p test-results/package-materials
           node scripts/verify-package-materials.cjs > test-results/package-materials/results.json
+      - name: Verify upgrade from the previous public release
+        if: inputs.verify_previous_release
+        run: node scripts/verify-previous-release.cjs
       - name: Upload installer for Windows smoke
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
