@@ -9,6 +9,8 @@ const { createBusinessClock } = require("./business-clock.cjs");
 const { signalTree, treeAlive } = require("../../electron/services/platform/process-tree.cjs");
 const { coreStartTimeoutMs } = require("../../electron/services/java-runtime.cjs");
 
+const { appLaunchArgs, prepareIsolatedHome } = require("../../scripts/install-smoke.cjs");
+
 const root = path.resolve(__dirname, "../..");
 
 // 有界等待不占用事件循环；定时器会在任务提前完成时清理。
@@ -124,6 +126,12 @@ function createDesktopFactory(testInfo) {
       browserSandbox,
       extraEnv,
     });
+    if (process.platform === "win32") {
+      env.USERPROFILE = profileDir;
+      env.APPDATA = path.join(profileDir, "AppData", "Roaming");
+      env.LOCALAPPDATA = path.join(profileDir, "AppData", "Local");
+      prepareIsolatedHome(profileDir, env);
+    }
     // 正式包必须使用随包 Java。故意设置不存在的主机覆盖值，防止开发机恰好装 JDK 掩盖漏包。
     if (poisonHostJava) {
       env.JAVA_HOME = path.join(ownedRoot, "missing-host-java");
@@ -147,7 +155,7 @@ function createDesktopFactory(testInfo) {
       focusMonitor = await startFocusMonitor({ root });
       app = await _electron.launch({
         ...(executablePath ? { executablePath } : {}),
-        args: executablePath ? ["--env=prod"] : [root, "--env=prod"],
+        args: appLaunchArgs(executablePath ? ["--env=prod"] : [root, "--env=prod"]),
         cwd: root,
         env,
         timeout: launchTimeout,

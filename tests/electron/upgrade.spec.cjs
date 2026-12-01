@@ -8,6 +8,8 @@ const { expectPreservedSettings } = require("../helpers/upgrade-settings.cjs");
 test("版本替换：旧包写入 → 备份 → 新包读取并继续写入 → 再次重启", async ({
   desktopFactory,
 }, testInfo) => {
+  // 三次真实启动，各自保留 Windows 的 120 秒冷启动期限。
+  if (process.platform === "win32") test.setTimeout(450000);
   const previousExecutable = requireExecutable(
     process.env.LEXIMEET_UPGRADE_FROM,
     "LEXIMEET_UPGRADE_FROM",

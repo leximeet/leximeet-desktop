@@ -137,6 +137,9 @@ jobs:
           path: |
             test-results/package-materials/
             playwright-report/desktop-001-package/
+            test-results/upgrade/
+            test-results/install-upgrade/
+            test-results/reports/
           if-no-files-found: warn
           retention-days: 14
 
@@ -209,7 +212,11 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: desktop-ubuntu-package
-          path: test-results/package-materials/
+          path: |
+            test-results/package-materials/
+            test-results/upgrade/
+            test-results/install-upgrade/
+            test-results/reports/
           if-no-files-found: warn
           retention-days: 14
 
@@ -296,7 +303,11 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: desktop-windows-package
-          path: test-results/package-materials/
+          path: |
+            test-results/package-materials/
+            test-results/upgrade/
+            test-results/install-upgrade/
+            test-results/reports/
           if-no-files-found: warn
           retention-days: 14
 

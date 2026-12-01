@@ -8,7 +8,7 @@ const { createInstallation, assertInstaller } = require("../../scripts/lib/insta
 test("安装升级：旧安装产物写入 → 同位置替换新版 → 资料保留与再次写入", async ({
   desktopFactory,
 }, testInfo) => {
-  test.setTimeout(240000);
+  test.setTimeout(process.platform === "win32" ? 450000 : 240000);
   const oldInstaller = process.env.LEXIMEET_PREVIOUS_INSTALLER;
   const newInstaller = process.env.LEXIMEET_INSTALLER;
   assertInstaller(oldInstaller);
