@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
+const { finished } = require("node:stream/promises");
 const asar = require("@electron/asar");
 const {
   verifyPackageMaterials,
@@ -64,7 +65,9 @@ async function fixture(t) {
   for (const file of dictionary) sources[`resources/dictionary/${file}`] = `词典 ${file} fixture`;
   for (const [file, body] of Object.entries(sources)) put(projectDir, file, body);
   fs.mkdirSync(resourcesDir, { recursive: true });
-  await asar.createPackage(projectDir, path.join(resourcesDir, "app.asar"));
+  // @electron/asar 3.4.1 返回输出流时，最后的归档字节可能仍在写入。
+  const output = await asar.createPackage(projectDir, path.join(resourcesDir, "app.asar"));
+  await finished(output);
   put(resourcesDir, "core/leximeet-core.jar", sources["core-java/target/leximeet-core.jar"]);
   for (const file of dictionary)
     put(resourcesDir, `dictionary/${file}`, sources[`resources/dictionary/${file}`]);
@@ -148,7 +151,10 @@ test("构建下载与缓存依赖进入实际 ASAR 时拒绝，嵌套或 unpacke
   ]) {
     const relative = `node_modules/fixture-runtime/node_modules/${name}/package.json`;
     f.put(f.projectDir, relative, JSON.stringify({ name, version: "0.0.0" }));
-    await asar.createPackageWithOptions(f.projectDir, archive, { unpack: `**/${name}/**` });
+    const output = await asar.createPackageWithOptions(f.projectDir, archive, {
+      unpack: `**/${name}/**`,
+    });
+    await finished(output);
     asar.uncacheAll();
     assert.throws(
       () => verifyPackageMaterials(f),
