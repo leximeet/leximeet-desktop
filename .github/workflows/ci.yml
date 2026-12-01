@@ -10,10 +10,6 @@ on:
         description: "额外验证正式 1.1.0 安装包到当前工作分支的升级"
         type: boolean
         default: false
-      verify_windows_release_installer:
-        description: "额外复验与正式发布相同的 Windows 安装物选取和实装流程"
-        type: boolean
-        default: false
   workflow_call:
     inputs:
       source_ref:
@@ -265,9 +261,6 @@ jobs:
 
   windows-package:
     name: Windows package${{ matrix.os == 'windows-2022' && ' (2022 comparison)' || '' }}
-    permissions:
-      contents: read
-      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -282,7 +275,6 @@ jobs:
         with:
           ref: ${{ inputs.source_ref || github.sha }}
           submodules: recursive
-          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup-ci
       - name: Build unsigned NSIS installer
@@ -291,11 +283,6 @@ jobs:
         run: |
           mkdir -p test-results/package-materials
           node scripts/verify-package-materials.cjs > test-results/package-materials/results.json
-      - name: Preview the same protected installer selection used by releases
-        if: inputs.verify_windows_release_installer
-        uses: ./.github/actions/windows-installer
-        with:
-          github-token: ${{ github.token }}
       - name: Record the Windows antivirus state before installation
         if: inputs.verify_previous_release
         shell: pwsh
@@ -366,6 +353,7 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_ENV, `LEXIMEET_INSTALLER=${match}\nLEXIMEET_INSTALL_KIND=${kind}\n`);
           NODE
       - name: Record the Windows antivirus state before installation
+        id: protection
         shell: pwsh
         run: ./scripts/verify-defender.ps1
       - name: L2 install, start, Core/MCP, uninstall
@@ -373,6 +361,9 @@ jobs:
       - name: Upgrade the installed public version using the native Windows UI
         timeout-minutes: 16
         run: node scripts/test-windows-installed-upgrade.cjs
+      - name: Verify that real-time protection was enabled during the installation check
+        shell: pwsh
+        run: ./scripts/verify-defender.ps1 -RequireRealtime -AtInstallStart '${{ steps.protection.outputs.realtime }}'
 
   install-smoke-linux:
     name: Install smoke (ubuntu-24.04, ${{ matrix.kind }})

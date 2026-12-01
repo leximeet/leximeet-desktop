@@ -58,10 +58,13 @@ async function fixture(t) {
     "frontend/dist/index.html": "本轮正式前端 fixture",
   };
   sources["package.json"] = JSON.stringify({
+    dependencies: { ws: "8.23.1" },
     build: {
       extraResources: [{ from: "resources/dictionary", to: "dictionary", filter: dictionary }],
     },
   });
+  sources["node_modules/ws/package.json"] = JSON.stringify({ name: "ws", version: "8.23.1" });
+  sources["node_modules/ws/lib/websocket.js"] = "本轮 ws 内容";
   for (const file of dictionary) sources[`resources/dictionary/${file}`] = `词典 ${file} fixture`;
   for (const [file, body] of Object.entries(sources)) put(projectDir, file, body);
   fs.mkdirSync(resourcesDir, { recursive: true });
@@ -133,10 +136,19 @@ test("实际包原文和来源一致，门禁只读且报告不含本机路径",
   const before = hash(fs.readFileSync(archive));
   const report = verifyPackageMaterials(f);
   assert.equal(report.status, "passed");
-  assert.equal(report.checkedFiles, 44);
+  assert.equal(report.checkedFiles, 45);
   assert.equal(hash(fs.readFileSync(archive)), before);
   assert.equal(JSON.stringify(report).includes(f.owned), false);
   assert.equal(report.runtimeDependencyBoundary.status, "passed");
+});
+
+test("实际 ASAR 中的嵌套旧版 ws 不能通过物料检查", async (t) => {
+  const f = await fixture(t);
+  f.put(f.projectDir, "node_modules/legacy/node_modules/ws/package.json", '{"version":"8.21.3"}');
+  const archive = path.join(f.resourcesDir, "app.asar");
+  await finished(await asar.createPackage(f.projectDir, archive));
+  asar.uncacheAll();
+  assert.throws(() => verifyPackageMaterials(f), /ws 版本与项目不一致/);
 });
 
 test("构建下载与缓存依赖进入实际 ASAR 时拒绝，嵌套或 unpacked 标记不能绕过", async (t) => {

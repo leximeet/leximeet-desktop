@@ -214,11 +214,11 @@ jobs:
             node scripts/record-package-check.cjs install failed
             exit 1
           fi
-      - name: 核对 Windows 安装器的防护与来源证据
+      - name: 记录 Windows 实装前的防护状态
+        id: protection
         if: runner.os == 'Windows'
-        uses: ./.github/actions/windows-installer
-        with:
-          github-token: ${{ github.token }}
+        shell: pwsh
+        run: ./scripts/verify-defender.ps1
       - name: 验证 Windows NSIS 的正常安装、启动、查词和卸载
         if: runner.os == 'Windows'
         run: |
@@ -237,6 +237,17 @@ jobs:
         timeout-minutes: 16
         run: |
           node scripts/test-windows-installed-upgrade.cjs
+          node scripts/record-package-check.cjs upgrade passed
+      - name: 核对本次 Windows 安装器在实时保护下实装
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/verify-defender.ps1 -RequireRealtime -AtInstallStart '${{ steps.protection.outputs.realtime }}'
+      - name: 用公开旧版验证本次 macOS 和 Linux 安装物
+        if: runner.os != 'Windows'
+        run: |
+          prefix=()
+          if [[ "$RUNNER_OS" = Linux ]]; then prefix=(xvfb-run -a); fi
+          "${prefix[@]}" node scripts/verify-previous-release.cjs
           node scripts/record-package-check.cjs upgrade passed
       - name: Download previous trusted candidate
         if: inputs.previous_candidate_run_id != ''
@@ -342,10 +353,10 @@ jobs:
             javaBuild,
             runId: process.env.GITHUB_RUN_ID,
             signed: false,
-            upgradeVerified: process.platform === 'win32' || Boolean(process.env.LEXIMEET_UPGRADE_FROM)
+            upgradeVerified: true
           };
           fs.writeFileSync('candidate-output/metadata.json', `${JSON.stringify(metadata, null, 2)}\n`);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `候选包：${metadata.platform}/${metadata.arch} ${metadata.version}。安装载荷检查已完成；跨版本资料保留检查${metadata.upgradeVerified ? '已完成' : '未运行（没有提供旧 candidate run ID）'}。文件未签名，没有发布到 GitHub Release。\n`);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `候选包：${metadata.platform}/${metadata.arch} ${metadata.version}。已使用公开 1.1.0 完成安装和升级验收。\n`);
           NODE
       - name: Upload tested candidate files
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

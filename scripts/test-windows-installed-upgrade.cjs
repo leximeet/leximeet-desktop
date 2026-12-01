@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const { DatabaseSync } = require("node:sqlite");
+const { DatabaseSync, backup } = require("node:sqlite");
 const { createInstallation } = require("./lib/installer.cjs");
 const { downloadPreviousRelease } = require("./verify-previous-release.cjs");
 const { findArtifact } = require("./artifacts.cjs");
@@ -30,6 +30,16 @@ function snapshot(filename) {
         db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all(),
       ]),
     );
+  } finally {
+    db.close();
+  }
+}
+
+// Core 使用 WAL；旧版正常退出后主库仍可能有已提交的页留在 WAL 中。
+async function keepDatabase(filename, copy) {
+  const db = new DatabaseSync(filename, { readOnly: true });
+  try {
+    await backup(db, copy);
   } finally {
     db.close();
   }
@@ -98,8 +108,9 @@ async function verify() {
         ),
       );
       assert.equal(JSON.parse(before.settings[0].payload).theme, "dark");
+      console.log("已核对公开旧版写入的资料、深色偏好和格式 100");
       const copy = path.join(root, "before-upgrade.sqlite");
-      fs.copyFileSync(db, copy);
+      await keepDatabase(db, copy);
       assert.deepEqual(snapshot(copy), before);
       assert.equal(installation.install(next), exe, "新旧 NSIS 必须安装到同一位置");
       assert.notEqual(await hashFile(appFile), oldAsar);
@@ -127,7 +138,9 @@ async function verify() {
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
-verify().catch((error) => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+if (require.main === module)
+  verify().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+module.exports = { keepDatabase };

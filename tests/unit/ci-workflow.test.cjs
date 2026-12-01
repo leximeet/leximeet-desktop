@@ -60,14 +60,12 @@ test("Windows 安装与升级在 runner 原有防护设置下执行", () => {
     workflow,
     candidate,
     setup,
-    fs.readFileSync(path.join(root, ".github/actions/windows-installer/action.yml"), "utf8"),
     ...powershell.map((name) => fs.readFileSync(path.join(root, "scripts", name), "utf8")),
   ]) {
     assert.doesNotMatch(file, /\b(?:Add|Set|Remove)-MpPreference\b/i);
   }
-  assert.match(workflow, /scripts\/verify-defender\.ps1/);
-  assert.match(candidate, /uses: \.\/\.github\/actions\/windows-installer/);
   for (const file of [workflow, candidate]) {
+    assert.match(file, /verify-defender\.ps1 -RequireRealtime -AtInstallStart/);
     assert.match(file, /scripts\/test-windows-installed-upgrade\.cjs/);
   }
 });
