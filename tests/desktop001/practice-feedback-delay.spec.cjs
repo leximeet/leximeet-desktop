@@ -1,4 +1,5 @@
 "use strict";
+const { expectedChoiceText } = require("../helpers/practice-choice.cjs");
 const { test, expect, root } = require("../helpers/electron-fixture.cjs");
 const { personalFacts } = require("../helpers/journey-evidence.cjs");
 const fs = require("node:fs");
@@ -21,24 +22,7 @@ test("真实正确选义保持一秒再换题，无空白闪屏、重复记分�
   await page.locator('[data-guide="nav-practice"]').click();
   await page.getByRole("tab", { name: "看词选义", exact: true }).click();
   const initial = await page.locator(".practice-headword").innerText();
-  const meaning = await page.evaluate(async (wordId) => {
-    const position = await window.leximeet.desktopQuery({
-      kind: "practice",
-      scope: "library",
-      mode: "meaning-choice",
-      wordId,
-    });
-    return (
-      await window.leximeet.desktopQuery({
-        kind: "practiceQuestion",
-        scope: "library",
-        cursor: position.cursor || 0,
-        mode: "meaning-choice",
-        wordId,
-        attemptId: position.draft.attemptId,
-      })
-    ).meaning;
-  }, initial);
+  const meaning = await expectedChoiceText(page, initial);
   // 只读 DOM 时间线：反馈出现到实际换题的时长，用真实 renderer 时钟观察而非固定睡眠。
   await page.evaluate((first) => {
     window.__practiceFeedbackTiming = { first, correctAt: null, nextAt: null, blanks: 0 };

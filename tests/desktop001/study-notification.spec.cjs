@@ -1,4 +1,5 @@
 "use strict";
+const { expectedChoiceText } = require("../helpers/practice-choice.cjs");
 const { test, expect } = require("../helpers/electron-fixture.cjs");
 
 // 只替换 OS 投递；出题、Main 回调、IPC 刷新及 SQLite 均为真实实现。
@@ -20,9 +21,8 @@ test("系统通知固定题目、回答幂等、忽略不记分且不弹出练�
   );
   const question = pending.questions[0];
   expect(question.mode).toBe("meaning-choice");
-  // 多义词用题目冻结的完整释义；第一义项不一定代表词头摘要。
-  expect(question.meaning).toBeTruthy();
-  const button = question.options.findIndex((option) => option.text === question.meaning);
+  const answer = await expectedChoiceText(page, question.wordId, question);
+  const button = question.options.findIndex((option) => option.text === answer);
   expect(button).toBeGreaterThanOrEqual(0);
   expect(question.options.every((option) => option.id !== question.wordId)).toBe(true);
   // 通知正文点击属于真实业务入口；后台投递替身不能借此显示主窗口。

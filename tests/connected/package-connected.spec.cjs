@@ -44,7 +44,7 @@ test("随包 app + 原生侧栏：宿主 Java 不可用仍可配对、采集、�
     );
     expect(session.record.packagedArtifacts.dictionaryIndex).toMatchObject({
       indexVersion: 3,
-      version: "0.0.3",
+      version: "0.0.5",
       edition: "core-text",
     });
     expect(session.record.registration).toMatchObject({

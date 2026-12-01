@@ -20,6 +20,7 @@ function testHashesFor(suite) {
     ...suite.map((file) => `tests/daily-journey/${file}`),
     "tests/daily-journey/playwright.config.cjs",
     "tests/helpers/business-clock.cjs",
+    "tests/helpers/practice-choice.cjs",
     "tests/helpers/practice-ack-loss.cjs",
     "tests/helpers/hint-read-loss.cjs",
     "tests/helpers/practice-save-loss.cjs",

@@ -1,4 +1,5 @@
 "use strict";
+const { expectedChoiceText } = require("../helpers/practice-choice.cjs");
 const { test, expect, root, resizeDesktop } = require("../helpers/electron-fixture.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -42,25 +43,7 @@ test("看词选义经 Core 判分，同题订正不加分，新尝试可以计�
   await page.getByRole("button", { name: "练习设置", exact: true }).click();
   // 测试知道词典释义，像用户回想含义后选择；选项 ID 不携带正确答案。
   await expect(page.locator(".meaning-choice").first()).toBeEnabled();
-  // 查回已经冻结的同一题；多义词不能以词典第一义项替代本题提示。
-  const text = await page.evaluate(async () => {
-    const position = await window.leximeet.desktopQuery({
-      kind: "practice",
-      scope: "library",
-      mode: "meaning-choice",
-      wordId: "alpha",
-    });
-    return (
-      await window.leximeet.desktopQuery({
-        kind: "practiceQuestion",
-        scope: "library",
-        cursor: position.cursor || 0,
-        wordId: "alpha",
-        mode: "meaning-choice",
-        attemptId: position.draft.attemptId,
-      })
-    ).meaning;
-  });
+  const text = await expectedChoiceText(page, "alpha");
   expect(text).toBeTruthy();
   const right = page.locator(".meaning-choice").filter({ hasText: text });
   const wrong = page.locator(".meaning-choice").filter({ hasNotText: text }).first();

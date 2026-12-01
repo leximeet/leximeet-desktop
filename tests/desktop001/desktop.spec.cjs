@@ -227,7 +227,7 @@ test("首次引导暂停与重启续接；减少动态效果时完成进度仍�
 });
 
 test("真实词典升级取消、811092 词 Full 挂载与回退；个人笔记保留", async ({ desktopFactory }) => {
-  // Full 索引接近 900 MiB，包含取消后重建和完整性校验。
+  // 0.0.5 的 Full 索引约 1.29 GiB，包含取消后重建和完整性校验。
   // 本机资源繁忙时构建可能超过五分钟；保留十分钟上限，仍校验全部真实词条。
   test.setTimeout(600000);
   const desktop = await desktopFactory.start({

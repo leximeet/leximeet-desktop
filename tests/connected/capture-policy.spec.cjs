@@ -193,7 +193,7 @@ test("真实双端采集规则：封存A偏好、Desktop单句脱敏限长、跨
     expect(first.eventEntity.source.kind).toBe("web");
     expect(first.wordRef).toMatchObject({
       kind: "dictionary",
-      release: "0.0.3",
+      release: "0.0.5",
       entrySchema: "leximeet.entry.v2",
     });
     expect(first.eventEntity.word).toEqual(first.wordRef);

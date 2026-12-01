@@ -1,4 +1,5 @@
 "use strict";
+const { expectedChoiceText } = require("../helpers/practice-choice.cjs");
 const { test, expect } = require("../helpers/electron-fixture.cjs");
 const { personalFacts } = require("../helpers/journey-evidence.cjs");
 const fs = require("node:fs");
@@ -23,23 +24,7 @@ test("真实连续选义：题词与选项同步，保存不误报错误、不�
   const observations = [];
   for (let turn = 0; turn < 3; turn++) {
     const first = await page.locator(".practice-headword").innerText();
-    const expectedMeaning = await page.evaluate(async (wordId) => {
-      const position = await window.leximeet.desktopQuery({
-        kind: "practice",
-        scope: "library",
-        mode: "meaning-choice",
-        wordId,
-      });
-      return (
-        await window.leximeet.desktopQuery({
-          kind: "practiceQuestion",
-          scope: "library",
-          mode: "meaning-choice",
-          wordId,
-          attemptId: position.draft.attemptId,
-        })
-      ).meaning;
-    }, first);
+    const expectedMeaning = await expectedChoiceText(page, first);
     const right = page.locator(".meaning-choice").filter({ hasText: expectedMeaning });
     await expect(right).toHaveCount(1);
     await page.evaluate((first) => {
@@ -144,23 +129,7 @@ test("真实 Core 暂停失败：原题原选项可见，重启后只恢复原�
   await expect.poll(() => page.locator(".meaning-choice strong").count()).toBeGreaterThanOrEqual(2);
   await expect(page.locator(".meaning-choice").first()).toBeEnabled();
   const before = await page.locator(".meaning-choice strong").allTextContents();
-  const meaning = await page.evaluate(async () => {
-    const draft = await window.leximeet.desktopQuery({
-      kind: "practice",
-      scope: "library",
-      mode: "meaning-choice",
-      wordId: "way",
-    });
-    return (
-      await window.leximeet.desktopQuery({
-        kind: "practiceQuestion",
-        scope: "library",
-        mode: "meaning-choice",
-        wordId: "way",
-        attemptId: draft.draft.attemptId,
-      })
-    ).meaning;
-  });
+  const meaning = await expectedChoiceText(page, "way");
   // 只停止 Main 自己启动且参数匹配本例 profile 的 Java 子进程，不扫描或终止用户进程。
   await desktop.app.evaluate(async (_, profileDir) => {
     const children = process

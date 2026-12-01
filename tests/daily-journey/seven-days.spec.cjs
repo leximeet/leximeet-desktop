@@ -1,4 +1,5 @@
 "use strict";
+const { expectedChoiceText } = require("../helpers/practice-choice.cjs");
 const { test, expect, requireExecutable } = require("../helpers/electron-fixture.cjs");
 const {
   personalFacts,
@@ -149,25 +150,8 @@ test("七个业务日：学三天、休一天、再学三天，真实六模式�
       await page.getByRole("button", { name: "练习设置", exact: true }).click();
       await page.getByRole("checkbox", { name: "自动进入下一词", exact: true }).uncheck();
       await page.getByRole("button", { name: "练习设置", exact: true }).click();
-      const frozen = await page.evaluate(async () => {
-        const word = await window.leximeet.desktopQuery({ kind: "detail", wordId: "apple" });
-        const current = await window.leximeet.desktopQuery({
-          kind: "practice",
-          scope: "library",
-          mode: "meaning-choice",
-          wordId: word.id,
-        });
-        return window.leximeet.desktopQuery({
-          kind: "practiceQuestion",
-          scope: "library",
-          cursor: 0,
-          wordId: word.id,
-          mode: "meaning-choice",
-          attemptId: current.draft.attemptId,
-        });
-      });
-      expect(frozen.unavailable).not.toBe(true);
-      await page.locator(".meaning-choice").filter({ hasText: frozen.meaning }).click();
+      const meaning = await expectedChoiceText(page, "apple");
+      await page.locator(".meaning-choice").filter({ hasText: meaning }).click();
       await expect.poll(async () => (await detail(page, "apple")).familiarity.score).toBe(12);
       for (const [name, score] of [
         ["单词临摹", 13],
@@ -262,8 +246,8 @@ test("七个业务日：学三天、休一天、再学三天，真实六模式�
       const q = pending.questions[0];
       expect(q.mode).toBe("meaning-choice");
       const remindedBefore = (await detail(page, q.wordId)).familiarity.score;
-      // 判题依据来自本次冻结通知题目，不假设词典第一条 sense 一定就是正确释义。
-      const optionIndex = q.options.findIndex((item) => item.text === q.meaning);
+      const answer = await expectedChoiceText(page, q.wordId, q);
+      const optionIndex = q.options.findIndex((item) => item.text === answer);
       expect(optionIndex).toBeGreaterThanOrEqual(0);
       await desktop.app.evaluate(
         (_, value) => {
