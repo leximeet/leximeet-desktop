@@ -10,12 +10,12 @@ import {
   visibleCardSections,
 } from "../src/lib/card-layout.js";
 
-test("默认适中且四档展示递进，词头固定不进入可隐藏模块", () => {
+test("默认适中且三档展示递进，词头固定不进入可隐藏模块", () => {
   assert.equal(defaultCardLayout().level, "balanced");
   assert.equal(defaultCardLayout().customSaved, false);
   assert.deepEqual(
     CARD_LEVELS.map((item) => item.name),
-    ["极简", "适中", "完善", "全面"],
+    ["简约", "适中", "完整"],
   );
   assert.deepEqual(visibleCardSections(defaultCardLayout()), CARD_LEVELS[1].sections);
   assert.deepEqual(CARD_LEVELS[0].sections, ["meaning"]);

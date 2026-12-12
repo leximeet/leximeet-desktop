@@ -1,38 +1,60 @@
-/**
- * 词卡只编排已有事实，不在展示偏好里缓存释义、语境或复习状态。
- * 标识与 Core 的 CardLayoutSupport 保持一致；新增模块先实现真实内容和测试，再放入预设。
- */
-export const CARD_MODULES = Object.freeze([
-  { id: "pronunciation", name: "音标与状态", description: "展示音标和当前学习状态" },
-  { id: "meaning", name: "简短释义", description: "每张词卡必备，不能隐藏" },
-  { id: "collections", name: "单词本与标签", description: "展示个人整理关系" },
-  { id: "evidence", name: "语境与详情", description: "查看当前语境、释义和历史记录" },
-  { id: "note", name: "我的笔记", description: "保留个人理解与编辑入口" },
-  { id: "encounterList", name: "全部遇见", description: "按时间查看每次真实遇见" },
-  { id: "reviewSummary", name: "学习概览", description: "展示遇见和复习次数及最近学习时间" },
-]);
+import { DETAIL_GROUPS, LEVELS, moveGroup } from "./card-profile.ts";
 
-export const CARD_LEVELS = Object.freeze([
-  { id: "minimal", name: "极简", description: "只看词头与释义", sections: ["meaning"] },
+// 沿用 Core 已保存的标识，避免把公共词书和个人单词本混为一谈。
+const identifiers = {
+  pronunciations: "pronunciation",
+  senses: "meaning",
+  contexts: "evidence",
+  personal: "note",
+  collections: "catalogs",
+};
+const local = (id) => identifiers[id] || id;
+export const dictionarySections = (ids) =>
+  ids
+    .filter((id) => id !== "collections")
+    .map((id) => Object.keys(identifiers).find((field) => identifiers[field] === id) || id);
+export const DICTIONARY_GROUPS = DETAIL_GROUPS.map(local);
+export const RECORD_CARD_SECTIONS = ["collections", "note", "reviewSummary"];
+export const CARD_MODULES = [
+  ["pronunciation", "音标与发音"],
+  ["meaning", "简短释义"],
+  ["explanations", "逐义解释与英文释义"],
+  ["usage", "用法与义项标签"],
+  ["examples", "词典例句"],
+  ["forms", "词形变化"],
+  ["lexical", "短语与词汇关系"],
+  ["memory", "记忆提示"],
+  ["articles", "助记文章"],
+  ["catalogs", "词书与词频"],
+  ["quiz", "词条自测"],
+  ["evidence", "我的阅读语境"],
+  ["encounterList", "展开全部遇见"],
+  ["collections", "个人单词本"],
+  ["note", "我的笔记"],
+  ["reviewSummary", "学习概览"],
+].map(([id, name]) => ({ id, name }));
+
+function fields(preset) {
+  return preset
+    .filter((id) => id !== "sources")
+    .map(local)
+    .flatMap((id) => (id === "note" ? ["collections", "note"] : [id]));
+}
+export const CARD_LEVELS = [
+  { id: "minimal", name: "简约", description: "先看词义", sections: fields(LEVELS.minimal) },
   {
     id: "balanced",
     name: "适中",
-    description: "适合日常阅读，默认推荐",
-    sections: ["pronunciation", "meaning", "collections", "evidence", "note"],
-  },
-  {
-    id: "rich",
-    name: "完善",
-    description: "补充全部遇见记录",
-    sections: ["pronunciation", "meaning", "collections", "evidence", "note", "encounterList"],
+    description: "默认推荐 · 发音、例句与语境",
+    sections: fields(LEVELS.moderate),
   },
   {
     id: "complete",
-    name: "全面",
-    description: "查看目前可用的全部模块",
-    sections: CARD_MODULES.map((item) => item.id),
+    name: "完整",
+    description: "用法、助记与学习记录",
+    sections: [...fields(LEVELS.complete), "encounterList", "reviewSummary"],
   },
-]);
+];
 
 export const defaultCardLayout = () => ({
   level: "balanced",
@@ -44,22 +66,19 @@ export const defaultCardLayout = () => ({
 
 const supported = new Set(CARD_MODULES.map((item) => item.id));
 
-// 词头、释义、语境各有固定阅读位置；只有记录栏的个人模块支持排序。
-export const RECORD_CARD_SECTIONS = Object.freeze(["note", "collections", "reviewSummary"]);
-export function moveRecordCardSection(sections, id, direction) {
-  const ordered = sections.filter((section) => RECORD_CARD_SECTIONS.includes(section));
-  const moved = moveCardSection(ordered, id, direction);
-  let index = 0;
-  return sections.map((section) =>
-    RECORD_CARD_SECTIONS.includes(section) ? moved[index++] : section,
-  );
-}
+export const moveRecordCardSection = (sections, id, step) =>
+  moveGroup(sections, RECORD_CARD_SECTIONS, id, step);
+export const groupOf = (id) =>
+  [DICTIONARY_GROUPS, RECORD_CARD_SECTIONS].find((group) => group.includes(id)) || [];
+export const reorder = (sections, id, step) => moveGroup(sections, groupOf(id), id, step);
 
 export function visibleCardSections(layout) {
   const source =
     layout?.mode === "custom"
       ? layout.customSections
-      : CARD_LEVELS.find((item) => item.id === layout?.level)?.sections || CARD_LEVELS[1].sections;
+      : CARD_LEVELS.find(
+          (item) => item.id === (layout?.level === "rich" ? "complete" : layout?.level),
+        )?.sections || CARD_LEVELS[1].sections;
   if (!Array.isArray(source)) return [...CARD_LEVELS[1].sections];
   const sections = [...new Set(source.filter((id) => supported.has(id)))];
   return sections.includes("meaning") ? sections : [...CARD_LEVELS[1].sections];

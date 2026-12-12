@@ -8,7 +8,7 @@
     <a href="docs/插件连接.md">连接插件</a> ·
     <a href="CONTRIBUTING.md">参与贡献</a>
   </p>
-  <p><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0-only" /> <img src="https://img.shields.io/badge/version-1.2.0-teal" alt="1.2.0" /></p>
+  <p><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0-only" /> <img src="https://img.shields.io/badge/version-1.3.0-teal" alt="1.3.0" /></p>
 </div>
 
 词遇是本地优先的单词学习工作区。你可以保存阅读时遇见的真实语境，整理自己的词库，用六种练习积累熟悉度。连接浏览器插件后，网页查词和采集会使用桌面资料。
@@ -27,6 +27,8 @@
 </details>
 
 源码与协作：[GitHub](https://github.com/leximeet/leximeet-desktop) · [Gitee](https://gitee.com/leximeet/leximeet-desktop)。两个平台平级；下载时请核对对应版本的发行说明与校验文件。
+
+**1.3.0 源码候选。** [桌面词卡](docs/词卡显示.md)支持三档与自定义，Core 使用 JDK 21 启动。
 
 **1.2.0 源码更新。** 桌面词卡支持近似读音和词条自测，练习中心及系统提醒可使用词库真题。 [使用与设计说明](docs/词条读音与题库.md)
 

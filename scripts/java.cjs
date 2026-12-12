@@ -62,7 +62,7 @@ function runMaven(goal = "test") {
           "-Daether.connector.http.retryHandler.serviceUnavailable=429,503",
         ]
       : []),
-    // Boot repackage 会替换原 jar；强制生成普通 jar 后再包装，避免重复包装旧产物。
+    // Shade 会替换原 Jar。先生成普通 Jar，避免重复打包旧依赖。
     ...(goal === "package"
       ? ["-DskipTests", "-Dmaven.jar.forceCreation=true"]
       : goal === "test"

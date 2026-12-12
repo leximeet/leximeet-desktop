@@ -4,8 +4,11 @@ import DictionaryQuiz from "./DictionaryQuiz.vue";
 import { ref, computed, watch } from "vue";
 import Icon from "../components/Icon.vue";
 import ContextText from "./ContextText.vue";
-import WordMeaning from "./WordMeaning.vue";
-import { visibleCardSections } from "../lib/card-layout.js";
+import DictionaryEntry from "./DictionaryEntry.vue";
+import CardSources from "./CardSources.vue";
+import CardPronunciation from "./CardPronunciation.vue";
+import { summary } from "../lib/card-profile.ts";
+import { dictionarySections, visibleCardSections } from "../lib/card-layout.js";
 import { useWordDraft } from "./useWordDraft.js";
 const props = defineProps({
   word: Object,
@@ -28,29 +31,29 @@ const contexts = computed(() => {
   const items = props.word?.encounters || [];
   return has("encounterList") || expandedContexts.value ? items : items.slice(0, 1);
 });
-const senses = computed(() => entry.value?.senses || []);
-const summary = computed(
-  () =>
-    senses.value
-      .slice(0, 2)
-      .map((sense) => sense.short_gloss)
-      .filter(Boolean)
-      .join("；") ||
-    props.word?.meaning ||
-    "暂无释义",
-);
-const phonetics = computed(() =>
-  [
-    ...new Set(
-      (entry.value?.pronunciations || [])
-        .filter((item) => item.notation === "IPA")
-        .map((item) => item.text),
-    ),
-  ].slice(0, 2),
-);
+const fields = computed(() => dictionarySections(sections.value));
+const brief = computed(() => summary(entry.value, props.word?.meaning) || "暂无释义");
+function catalogName(item) {
+  return props.state.catalogs?.find((c) => c.catalog_id === item?.catalog_id)?.title_zh || "";
+}
+function changeTab(event) {
+  const list = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'));
+  const index = list.indexOf(event.target);
+  if (index < 0) return;
+  const next = {
+    ArrowLeft: (index + list.length - 1) % list.length,
+    ArrowRight: (index + 1) % list.length,
+    Home: 0,
+    End: list.length - 1,
+  }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  tab.value = tabs.value[next].id;
+  list[next].focus();
+}
 const tabs = computed(() => [
-  ...(has("evidence") || has("encounterList") ? [{ id: "context", name: "语境" }] : []),
   { id: "meaning", name: "释义" },
+  ...(has("evidence") ? [{ id: "context", name: "语境" }] : []),
   ...(has("note") || has("collections") || has("reviewSummary")
     ? [{ id: "records", name: "记录" }]
     : []),
@@ -73,6 +76,7 @@ watch(
           ? "context"
           : "meaning";
   },
+  { immediate: true },
 );
 function edit() {
   tab.value = "records";
@@ -96,41 +100,41 @@ function edit() {
       class="word-pronunciation"
       data-card-module="pronunciation"
     >
-      <p>
-        {{ phonetics.join(" · ") || entry?.ecdict?.legacy_phonetic || word.phonetic }}
-      </p>
+      <div data-guide="word-audio"
+        ><CardPronunciation
+          :entry="entry"
+          :fallback="word.phonetic"
+          @play="(accent) => emit('speak', word.word, accent)"
+      /></div>
+      <small v-if="audio?.word === word.word" aria-live="polite">{{
+        { loading: "加载…", playing: "播放中", completing: "播放结束", failed: "发音不可用" }[
+          audio.state
+        ]
+      }}</small>
       <PronunciationHint :hint="entry?.learning?.pronunciation_hint_zh" />
-      <div class="row" data-guide="word-audio">
-        <button class="text-button" @click="emit('speak', word.word, 'us')">
-          <Icon name="volume" />美式</button
-        ><button class="text-button" @click="emit('speak', word.word, 'uk')">
-          <Icon name="volume" />英式</button
-        ><small v-if="audio?.word === word.word" aria-live="polite">{{
-          {
-            loading: "加载…",
-            playing: "播放中",
-            completing: "播放结束",
-            failed: "发音不可用",
-          }[audio.state]
-        }}</small>
-      </div>
     </section>
-    <section data-card-module="meaning" class="word-overview">
-      <p class="word-summary">{{ summary }}</p>
+    <section
+      v-if="fields.length > 1 || !entry?.senses?.length || entry?.editorial?.display_zh"
+      data-card-module="meaning"
+      class="word-overview"
+    >
+      <p class="word-summary">{{ brief }}</p>
     </section>
     <div v-if="has('collections') && word.books?.length" class="word-classifications">
       {{ word.books.map((item) => item.name).join(" · ") }}
     </div>
-    <DictionaryQuiz
-      v-if="entry"
-      :entry-id="entry.entry_id"
-      :questions="entry.learning?.practice?.questions"
-    />
-    <div class="reader-tabs" role="tablist" aria-label="词条阅读内容">
+    <div
+      v-if="tabs.length > 1"
+      class="reader-tabs"
+      role="tablist"
+      aria-label="词条阅读内容"
+      @keydown="changeTab"
+    >
       <button
         v-for="item in tabs"
         :key="item.id"
         role="tab"
+        :tabindex="tab === item.id ? 0 : -1"
         :aria-selected="tab === item.id"
         :class="{ active: tab === item.id }"
         @click="tab = item.id"
@@ -160,14 +164,7 @@ function edit() {
             <blockquote>
               <ContextText :text="item.context" :word="word.word" /> </blockquote></article
         ></template>
-        <template v-else
-          ><p class="muted">还没有这个词的遇见记录。</p>
-          <article v-if="senses[0]?.examples?.[0]" class="context-entry">
-            <p class="context-source">词典例句</p>
-            <blockquote>{{ senses[0].examples[0].text }}</blockquote>
-            <p class="muted">{{ senses[0].examples[0].translation }}</p>
-          </article></template
-        >
+        <p v-else class="muted">还没有这个词的遇见记录。</p>
         <button
           v-if="word.encounters?.length > 1 && !has('encounterList')"
           class="text-button"
@@ -176,7 +173,27 @@ function edit() {
           {{ expandedContexts ? "只看最近语境" : `查看全部 ${word.encounters.length} 条遇见` }}
         </button>
       </section>
-      <WordMeaning v-show="tab === 'meaning'" :word="word" :sections="sections" />
+      <section v-if="tab === 'meaning'" role="tabpanel" aria-label="释义" class="meaning-reading">
+        <DictionaryEntry
+          v-if="entry"
+          :entry="entry"
+          :sections="fields"
+          :minimal="fields.length === 1"
+          :catalog-name="catalogName"
+        >
+          <template #quiz
+            ><DictionaryQuiz
+              :entry-id="entry.entry_id"
+              :questions="entry.learning?.practice?.questions"
+          /></template>
+        </DictionaryEntry>
+        <p v-else class="muted">手动词条，尚未关联公共词典</p>
+      </section>
+      <DictionaryQuiz
+        v-else-if="has('quiz') && entry"
+        :entry-id="entry.entry_id"
+        :questions="entry.learning?.practice?.questions"
+      />
       <section v-show="tab === 'records'" role="tabpanel" aria-label="记录" class="record-reading">
         <template v-for="section in sections" :key="section">
           <section v-if="section === 'note'" class="reading-section" data-card-module="note">
@@ -255,6 +272,15 @@ function edit() {
         </div>
       </section>
     </div>
+    <CardSources
+      v-if="entry"
+      :key="word.id + fields.join(',')"
+      :entry="entry"
+      :edition="
+        state.dictionary.version +
+        (state.dictionary.edition === 'full-text' ? ' · Full' : ' · Core')
+      "
+    />
     <footer class="word-personal-actions" v-if="!word.deletedAt">
       <span class="muted">{{ word.encounters?.length || 0 }} 次遇见</span
       ><button

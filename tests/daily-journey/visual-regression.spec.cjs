@@ -37,12 +37,19 @@ for (const [theme, width, height] of [
         context: "The government announced a policy for public education.",
       }),
     );
+    if (!before) {
+      await page.locator('[data-guide="nav-settings"]').click();
+      await page.locator(".card-level-choice").filter({ hasText: "完整" }).click();
+      await expect(page.locator(".card-level-choice.active")).toContainText("完整");
+    }
     await page.locator('[data-guide="nav-library"]').click();
     await page.getByRole("row").filter({ hasText: "government" }).click();
     await page.getByRole("tab", { name: "释义", exact: true }).click();
-    await page.getByRole("button", { name: /^展开完整词条/ }).click();
+    if (before) await page.getByRole("button", { name: /^展开完整词条/ }).click();
     const meaning = page.getByRole("tabpanel", { name: "释义", exact: true });
-    await page.locator(".extra-evidence").scrollIntoViewIfNeeded();
+    await page
+      .locator(before ? ".extra-evidence" : '[data-field="articles"]')
+      .scrollIntoViewIfNeeded();
     const raw = await page.evaluate(() =>
       window.leximeet.desktopQuery({ kind: "detail", wordId: "government" }),
     );
