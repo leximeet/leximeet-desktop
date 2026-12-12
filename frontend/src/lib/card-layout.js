@@ -45,7 +45,7 @@ export const CARD_LEVELS = [
   {
     id: "balanced",
     name: "适中",
-    description: "发音、例句与语境",
+    description: "默认推荐 · 发音、例句与语境",
     sections: fields(LEVELS.moderate),
   },
   {

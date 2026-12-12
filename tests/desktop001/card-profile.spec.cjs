@@ -26,7 +26,15 @@ test("真实词卡支持键盘排序、预览、重启保留与恢复预设", as
   await page.getByRole("button", { name: "展开全部 77 个义项" }).click();
   await expect(page.locator(".sense-entry")).toHaveCount(77);
   await page.getByRole("tab", { name: "释义", exact: true }).press("ArrowRight");
+  const contextTab = page.getByRole("tab", { name: /语境/ });
+  await expect(contextTab).toBeFocused();
+  await expect(contextTab).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".context-entry")).toBeVisible();
   await expect(page.locator(".context-entry")).toContainText("beside the river");
+  await contextTab.press("End");
+  await expect(page.getByRole("tabpanel", { name: "记录" })).toBeVisible();
+  await page.getByRole("tab", { name: "记录", exact: true }).press("Home");
+  await expect(page.getByRole("tab", { name: "释义", exact: true })).toBeFocused();
   await settings();
   await page.getByRole("button", { name: "自定义词卡面板", exact: true }).click();
   await page.getByRole("button", { name: "上移词形变化" }).press("Space");

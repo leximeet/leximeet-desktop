@@ -37,9 +37,7 @@ function catalogName(item) {
   return props.state.catalogs?.find((c) => c.catalog_id === item?.catalog_id)?.title_zh || "";
 }
 function changeTab(event) {
-  const list = Array.from(
-    event.currentTarget.querySelectorAll('[role="tab" :tabindex="tab===item.id ? 0 : -1"]'),
-  );
+  const list = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'));
   const index = list.indexOf(event.target);
   if (index < 0) return;
   const next = {
