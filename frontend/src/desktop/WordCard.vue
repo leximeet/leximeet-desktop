@@ -274,7 +274,15 @@ function edit() {
         </div>
       </section>
     </div>
-    <CardSources v-if="entry" :key="word.id + fields.join(',')" :entry="entry" />
+    <CardSources
+      v-if="entry"
+      :key="word.id + fields.join(',')"
+      :entry="entry"
+      :edition="
+        state.dictionary.version +
+        (state.dictionary.edition === 'full-text' ? ' · Full' : ' · Core')
+      "
+    />
     <footer class="word-personal-actions" v-if="!word.deletedAt">
       <span class="muted">{{ word.encounters?.length || 0 }} 次遇见</span
       ><button

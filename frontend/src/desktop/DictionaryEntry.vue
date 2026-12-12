@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { gloss, lexicalText, orderedSenses, part, type CardEntry } from "../lib/card-profile.ts";
+import {
+  gloss,
+  groupForms,
+  lexicalText,
+  orderedSenses,
+  part,
+  type CardEntry,
+} from "../lib/card-profile.ts";
 import ReadableText from "./ReadableText.vue";
 const props = defineProps<{
   entry: CardEntry;
@@ -39,26 +46,7 @@ const shownExamples = computed(() => {
   const second = examples.value.find((item) => item.index !== first.index) || examples.value[1];
   return props.preview || !second ? [first] : [first, second];
 });
-const forms = computed(() => {
-  const names: Record<string, string> = {
-    plural: "复数",
-    past: "过去式",
-    "participle past": "过去分词",
-    "participle present": "现在分词",
-    "present singular third-person": "第三人称单数",
-    comparative: "比较级",
-    superlative: "最高级",
-  };
-  const rows = new Map<string, Set<string>>();
-  for (const form of props.entry.forms || []) {
-    if (!form.text) continue;
-    const label = [...(form.tags || [])].sort().join(" ");
-    const values = rows.get(form.text) || new Set<string>();
-    if (label) values.add(names[label] || label);
-    rows.set(form.text, values);
-  }
-  return [...rows].map(([text, tags]) => ({ text, label: [...tags].join(" · ") }));
-});
+const forms = computed(() => groupForms(props.entry.forms));
 const lexical = computed(() =>
   Object.entries({
     phrases: "常用短语",
@@ -156,13 +144,18 @@ const catalogs = computed(() => [
       </section>
       <section v-else-if="field === 'forms' && forms.length" :data-field="field">
         <h3>词形变化</h3>
-        <p
+        <div
           v-for="form in moreForms ? forms : forms.slice(0, preview ? 1 : 4)"
           :key="form.text"
           class="variant"
-          ><strong>{{ form.text }}</strong
-          ><small>{{ form.label }}</small></p
         >
+          <strong>{{ form.text }}</strong>
+          <small>{{ form.labels.slice(0, 2).join(" · ") }}</small>
+          <details v-if="form.labels.length > 2" :key="entry.entry_id">
+            <summary>另有 {{ form.labels.length - 2 }} 种用法</summary>
+            <p v-for="label in form.labels.slice(2)" :key="label">{{ label }}</p>
+          </details>
+        </div>
         <button
           v-if="forms.length > (preview ? 1 : 4)"
           type="button"
@@ -255,7 +248,16 @@ const catalogs = computed(() => [
 .dictionary-entry p {
   margin: 3px 0;
 }
+.variant details {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.variant summary {
+  cursor: pointer;
+  color: var(--accent);
+}
 .variant {
+  margin: 6px 0;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;

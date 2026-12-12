@@ -4,6 +4,7 @@ import {
   CARD_PROFILE,
   DETAIL_GROUPS,
   LEVELS,
+  groupForms,
   lexicalText,
   moveGroup,
   orderedSenses,
@@ -59,4 +60,15 @@ test("三档都保留来源，移动只作用于词典组，快捷操作不改�
   assert.deepEqual(moveGroup(moved, DETAIL_GROUPS, "forms", -1), moved);
   assert.deepEqual(moveGroup(moved, DETAIL_GROUPS, "forms", 1), start);
   assert.deepEqual(moveGroup(start, DETAIL_GROUPS, "sources", -1), start);
+});
+
+test("同形词保留各自用法，去除重复的语法标签", () => {
+  assert.deepEqual(
+    groupForms([
+      { text: "ran", tags: ["past"] },
+      { text: "ran", tags: ["past", "plural"] },
+      { text: "ran", tags: ["past"] },
+    ]),
+    [{ text: "ran", labels: ["过去式", "过去时 复数"] }],
+  );
 });

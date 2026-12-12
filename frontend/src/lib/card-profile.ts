@@ -175,3 +175,40 @@ export function moveGroup<T extends string>(
   }
   return next;
 }
+
+// 同一拼写可有多种语法用途。常见形式优先，其余标签按原记录保留在展开项。
+const formNames: Record<string, string> = {
+  plural: "复数",
+  past: "过去式",
+  "participle past": "过去分词",
+  "participle present": "现在分词",
+  "present singular third-person": "第三人称单数",
+  comparative: "比较级",
+  superlative: "最高级",
+};
+const grammar: Record<string, string> = {
+  "first-person": "第一人称",
+  "second-person": "第二人称",
+  "third-person": "第三人称",
+  singular: "单数",
+  plural: "复数",
+  past: "过去时",
+  present: "现在时",
+  participle: "分词",
+  subjunctive: "虚拟式",
+  imperative: "祈使式",
+  colloquial: "口语",
+  nonstandard: "非标准",
+  archaic: "古用法",
+};
+export function groupForms(forms: CardEntry["forms"] = []) {
+  const rows = new Map<string, Set<string>>();
+  for (const form of forms) {
+    if (!form.text) continue;
+    const labels = rows.get(form.text) || new Set<string>();
+    const key = [...(form.tags || [])].sort().join(" ");
+    if (key) labels.add(formNames[key] || form.tags.map((t) => grammar[t] || t).join(" "));
+    rows.set(form.text, labels);
+  }
+  return [...rows].map(([text, tags]) => ({ text, labels: [...tags] }));
+}
