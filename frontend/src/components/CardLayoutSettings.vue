@@ -1,28 +1,40 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, nextTick } from "vue";
 import {
   CARD_LEVELS,
   CARD_MODULES,
-  RECORD_CARD_SECTIONS,
-  moveRecordCardSection,
+  dictionarySections,
+  groupOf,
+  reorder,
   toggleCardSection,
   visibleCardSections,
 } from "../lib/card-layout.js";
 
+import CardPreview from "../desktop/CardPreview.vue";
+import DictionaryQuiz from "../desktop/DictionaryQuiz.vue";
+import { api } from "../lib/api.js";
+const preview = ref(null),
+  editor = ref(null);
 const props = defineProps({ layout: Object, busy: Boolean, perform: Function });
 const editing = ref(false);
 const draftSections = ref([]);
 const activeSections = computed(() => visibleCardSections(props.layout));
-const recordOrder = computed(() =>
-  draftSections.value.filter((id) => RECORD_CARD_SECTIONS.includes(id)),
+const order = (id) => draftSections.value.filter((section) => groupOf(id).includes(section));
+const currentLevel = computed(() =>
+  props.layout?.level === "rich" ? "complete" : props.layout?.level || "balanced",
 );
-const draftOrder = computed(() => [
-  ...draftSections.value,
-  ...CARD_MODULES.map((module) => module.id).filter((id) => !draftSections.value.includes(id)),
-]);
+const draftOrder = computed(() => {
+  const all = CARD_MODULES.map((item) => item.id);
+  return all.map((id) => {
+    const group = groupOf(id);
+    if (!group.length) return id;
+    const ordered = [...order(id), ...group.filter((item) => !draftSections.value.includes(item))];
+    return ordered[group.indexOf(id)];
+  });
+});
 const moduleById = new Map(CARD_MODULES.map((module) => [module.id, module]));
 const levelName = computed(
-  () => CARD_LEVELS.find((level) => level.id === props.layout?.level)?.name || "适中",
+  () => CARD_LEVELS.find((level) => level.id === currentLevel.value)?.name || "适中",
 );
 
 async function selectLevel(level) {
@@ -42,12 +54,19 @@ async function selectLevel(level) {
   );
 }
 
-function beginCustom() {
+async function beginCustom() {
   // 初次自定义从当前所见布局开始；曾保存过自定义时保留原来的编排。
   draftSections.value = props.layout?.customSaved
     ? [...(props.layout.customSections || [])]
     : [...activeSections.value];
   editing.value = true;
+  await nextTick();
+  editor.value?.scrollIntoView({ block: "nearest" });
+  try {
+    preview.value = (await api.desktopQuery({ kind: "detail", wordId: "run" }))?.entry;
+  } catch {
+    preview.value = null;
+  }
 }
 
 async function saveCustom() {
@@ -68,21 +87,20 @@ async function saveCustom() {
 
 <template>
   <section class="settings-section card-layout-settings" aria-labelledby="card-layout-title">
-    <h2 id="card-layout-title">词卡等级</h2>
-    <p class="card-layout-help">选择阅读时显示的内容。默认使用适中。</p>
+    <h2 id="card-layout-title">词卡显示</h2>
+    <p class="card-layout-help">选择阅读密度。切换预设会保留已保存的自定义布局。</p>
     <div class="card-level-grid" role="group" aria-label="词卡展示等级">
       <button
         v-for="level in CARD_LEVELS"
         :key="level.id"
         class="card-level-choice"
-        :class="{ active: layout?.mode === 'preset' && layout.level === level.id }"
-        :aria-pressed="layout?.mode === 'preset' && layout.level === level.id"
+        :class="{ active: layout?.mode === 'preset' && currentLevel === level.id }"
+        :aria-pressed="layout?.mode === 'preset' && currentLevel === level.id"
         :disabled="busy || editing"
         @click="selectLevel(level.id)"
       >
         <strong>{{ level.name }}</strong>
         <small>{{ level.description }}</small>
-        <span>{{ level.sections.length }} 个模块</span>
       </button>
     </div>
     <div class="card-layout-summary">
@@ -94,47 +112,78 @@ async function saveCustom() {
         >自定义词卡面板</button
       >
     </div>
-    <div v-if="editing" class="card-layout-editor" role="region" aria-label="自定义词卡面板">
-      <p>勾选要展示的内容，词头与释义始终保留。记录页内的模块可调整顺序。</p>
-      <ol>
-        <li v-for="id in draftOrder" :key="id" :class="{ muted: !draftSections.includes(id) }">
-          <label>
-            <input
-              type="checkbox"
-              :checked="draftSections.includes(id)"
-              :disabled="id === 'meaning' || busy"
-              :aria-label="`显示${moduleById.get(id).name}`"
-              @change="draftSections = toggleCardSection(draftSections, id)"
-            />
-            <span
-              ><strong>{{ moduleById.get(id).name }}</strong
-              ><small>{{ moduleById.get(id).description }}</small></span
-            >
-          </label>
-          <div v-if="RECORD_CARD_SECTIONS.includes(id)" class="card-layout-order">
-            <button
-              type="button"
-              :aria-label="`上移${moduleById.get(id).name}`"
-              :disabled="busy || !draftSections.includes(id) || recordOrder.indexOf(id) === 0"
-              @click="draftSections = moveRecordCardSection(draftSections, id, -1)"
-              >↑</button
-            >
-            <button
-              type="button"
-              :aria-label="`下移${moduleById.get(id).name}`"
-              :disabled="
-                busy ||
-                !draftSections.includes(id) ||
-                recordOrder.indexOf(id) === recordOrder.length - 1
-              "
-              @click="draftSections = moveRecordCardSection(draftSections, id, 1)"
-              >↓</button
-            >
-          </div>
-        </li>
-      </ol>
+    <div
+      v-if="editing"
+      ref="editor"
+      class="card-layout-editor"
+      role="region"
+      aria-label="自定义词卡面板"
+    >
+      <p>词头、释义和来源许可始终保留。用方向按钮调整释义页和记录页各自的顺序。</p>
+      <div class="card-editor-body">
+        <ol>
+          <li v-for="id in draftOrder" :key="id" :class="{ muted: !draftSections.includes(id) }">
+            <label>
+              <input
+                type="checkbox"
+                :checked="draftSections.includes(id)"
+                :disabled="
+                  id === 'meaning' ||
+                  busy ||
+                  (id === 'encounterList' && !draftSections.includes('evidence'))
+                "
+                :aria-label="`显示${moduleById.get(id).name}`"
+                @change="draftSections = toggleCardSection(draftSections, id)"
+              />
+              <span
+                ><strong>{{ moduleById.get(id).name }}</strong></span
+              >
+            </label>
+            <div v-if="groupOf(id).length" class="card-layout-order">
+              <button
+                type="button"
+                :aria-label="`上移${moduleById.get(id).name}`"
+                :disabled="busy || !draftSections.includes(id) || order(id).indexOf(id) === 0"
+                @click="draftSections = reorder(draftSections, id, -1)"
+                >↑</button
+              >
+              <button
+                type="button"
+                :aria-label="`下移${moduleById.get(id).name}`"
+                :disabled="
+                  busy ||
+                  !draftSections.includes(id) ||
+                  order(id).indexOf(id) === order(id).length - 1
+                "
+                @click="draftSections = reorder(draftSections, id, 1)"
+                >↓</button
+              >
+            </div>
+          </li>
+        </ol>
+        <CardPreview :sections="dictionarySections(draftSections)" :entry="preview">
+          <template #quiz
+            ><DictionaryQuiz
+              v-if="preview"
+              :entry-id="preview.entry_id"
+              :questions="preview.learning?.practice?.questions"
+          /></template>
+          <p class="preview-personal">{{
+            draftSections
+              .filter((id) => ["evidence", "collections", "reviewSummary", "note"].includes(id))
+              .map((id) => moduleById.get(id).name)
+              .join(" · ")
+          }}</p>
+        </CardPreview>
+      </div>
       <div class="row card-layout-actions">
         <button class="button primary" :disabled="busy" @click="saveCustom">保存词卡排布</button>
+        <button
+          class="button"
+          :disabled="busy"
+          @click="draftSections = [...CARD_LEVELS[1].sections]"
+          >恢复适中</button
+        >
         <button class="button" :disabled="busy" @click="editing = false">取消</button>
       </div>
     </div>

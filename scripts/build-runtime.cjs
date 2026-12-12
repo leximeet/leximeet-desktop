@@ -42,7 +42,7 @@ function buildRuntime() {
     const result = spawnSync(
       jlink,
       [
-        // Spring Context 的 JavaBeans / 类装载支持与本机 JVM MXBean 纳入同一固定发布单元。
+        // 按已验收的运行时模块集打包，支持 JDBC、回环 HTTP 和本机诊断。
         // 不启用远程 JMX；java.management/jdk.management 仅供进程内读取数值。
         "--add-modules",
         "java.base,java.sql,java.net.http,jdk.httpserver,jdk.crypto.ec,jdk.unsupported,java.desktop,java.instrument,java.naming,java.management,jdk.management",

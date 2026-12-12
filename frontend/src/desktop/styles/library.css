@@ -228,31 +228,28 @@
   margin-bottom: 6px;
 }
 .reader-heading h2 {
-  font: 400 36px/1.25 var(--reading-font);
+  font:
+    650 2rem/1.2 -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
   overflow-wrap: anywhere;
   letter-spacing: -0.4px;
 }
 .word-pronunciation {
-  margin: 12px 0 16px;
-}
-.word-pronunciation > p {
-  font-size: 12px;
+  margin: 6px 0 10px;
   color: var(--muted);
-  margin-bottom: 4px;
-}
-.word-pronunciation .text-button {
-  font-size: 12px;
-}
-.word-pronunciation small {
-  color: var(--soft);
-  font-size: 11px;
+  font-size: 0.84rem;
 }
 .word-overview {
-  margin: 18px 0 12px;
+  margin: 10px 0;
 }
 .word-summary {
-  font-size: 15px;
-  line-height: 1.8;
+  font:
+    500 1rem/1.55 -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
   overflow-wrap: anywhere;
 }
 .word-classifications {
@@ -260,9 +257,26 @@
   color: var(--soft);
   margin: 10px 0;
 }
-.reader-tabs {
-  gap: 23px;
-  margin-top: 24px;
+.d-word-card .reader-tabs {
+  gap: 3px;
+  padding: 3px;
+  border: 0;
+  background: var(--subtle);
+  border-radius: 10px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.d-word-card .reader-tabs > button:not(.icon-button) {
+  flex: 1 0 auto;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  margin: 0;
+}
+.d-word-card .reader-tabs > button.active {
+  background: var(--surface);
+  box-shadow: 0 1px 3px #0002;
+  color: var(--text);
 }
 .reader-tabs small {
   font-size: 10px;
@@ -301,48 +315,6 @@
   margin: 0 0 12px;
   font: 21px/1.65 var(--reading-font);
   overflow-wrap: anywhere;
-}
-.meaning-intro {
-  margin-bottom: 22px;
-}
-.sense-entry {
-  margin: 0 0 24px;
-}
-.sense-entry h3 {
-  font-size: 14px;
-  margin-bottom: 8px;
-}
-.sense-entry em {
-  color: var(--muted);
-  font: italic 14px var(--reading-font);
-  margin-right: 10px;
-}
-.sense-entry blockquote {
-  margin: 16px 0 0;
-}
-.sense-entry blockquote p {
-  font: 18px/1.6 var(--reading-font);
-}
-.sense-entry blockquote small {
-  display: block;
-  margin-top: 5px;
-  color: var(--muted);
-}
-.extra-evidence > p {
-  margin: 8px 0 16px;
-}
-.source-details {
-  margin: 24px 0 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  font-size: 11px;
-  color: var(--muted);
-}
-.source-details summary {
-  cursor: pointer;
-}
-.source-details p {
-  margin-top: 8px;
 }
 .reading-section {
   margin-bottom: 24px;
